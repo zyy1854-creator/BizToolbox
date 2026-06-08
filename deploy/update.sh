@@ -6,7 +6,8 @@
 
 set -e
 
-PROJECT_DIR="/home/YOUR_USER/BizToolbox"
+# 自动检测项目根目录（脚本所在目录的上级目录）
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 echo "==> 拉取最新代码..."
 cd $PROJECT_DIR
@@ -28,4 +29,3 @@ sudo systemctl restart biztoolbox
 
 echo ""
 echo "✅ 更新完成！"
-echo "访问: http://YOUR_SERVER_IP"
