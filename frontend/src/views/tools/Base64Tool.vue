@@ -1,0 +1,27 @@
+<template>
+  <div>
+    <el-radio-group v-model="mode" style="margin-bottom: 12px">
+      <el-radio value="encode">编码(Encode)</el-radio>
+      <el-radio value="decode">解码(Decode)</el-radio>
+    </el-radio-group>
+    <el-input v-model="input" type="textarea" :rows="5" :placeholder="mode === 'encode' ? '输入文本' : '输入Base64字符串'" />
+    <el-button type="primary" size="small" @click="convert" style="margin-top: 12px">转换</el-button>
+    <el-input v-if="output" type="textarea" :rows="5" :model-value="output" readonly style="margin-top: 12px" />
+  </div>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
+
+const mode = ref('encode')
+const input = ref('')
+const output = ref('')
+
+function convert() {
+  try {
+    if (mode.value === 'encode') { output.value = btoa(unescape(encodeURIComponent(input.value))) }
+    else { output.value = decodeURIComponent(escape(atob(input.value))) }
+  } catch { ElMessage.error('输入内容无效') }
+}
+</script>

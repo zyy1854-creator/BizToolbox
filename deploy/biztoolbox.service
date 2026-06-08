@@ -1,0 +1,14 @@
+[Unit]
+Description=BizToolbox Backend
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=YOUR_DEPLOY_USER                                    # 替换为部署用户
+WorkingDirectory=/home/YOUR_DEPLOY_USER/BizToolbox/backend
+ExecStart=/home/YOUR_DEPLOY_USER/BizToolbox/backend/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

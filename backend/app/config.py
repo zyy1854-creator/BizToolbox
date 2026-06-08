@@ -1,0 +1,47 @@
+from pydantic_settings import BaseSettings
+from functools import lru_cache
+
+
+class Settings(BaseSettings):
+    app_name: str = "BizToolbox"
+    debug: bool = False
+    database_url: str = ""
+    secret_key: str = ""
+    frontend_url: str = "http://localhost:5173"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 120
+    dingtalk_app_key: str = ""
+    dingtalk_app_secret: str = ""
+    dingtalk_redirect_uri: str = ""
+    upload_dir: str = "./uploads"
+    max_upload_size_mb: int = 100
+    allowed_extensions: str = ".exe,.zip,.rar,.7z,.msi,.dmg,.pkg,.deb,.rpm,.py,.sh,.bat,.js,.ts,.json,.xml,.yaml,.yml,.txt,.md,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.log"
+    initial_admin_dingtalk_id: str = ""
+
+    # 云端 OCR 配置
+    baidu_ocr_api_key: str = ""
+    baidu_ocr_secret_key: str = ""
+    tencent_ocr_secret_id: str = ""
+    tencent_ocr_secret_key: str = ""
+
+    # OCR 选择阈值
+    ocr_local_max_pages: int = 5          # 图片页数不超过此值使用本地 OCR
+    ocr_local_max_memory_mb: int = 200    # 本地 OCR 内存上限
+    ocr_local_time_per_page: float = 2.0  # 本地 OCR 每页预估时间(秒)
+    ocr_cloud_time_per_page: float = 0.5  # 云端 OCR 每页预估时间(秒)
+    ocr_monthly_quota: int = 1000         # 云端 OCR 每月额度
+
+    # 用户管理
+    user_inactive_days: int = 30          # 超过此天数未登录自动停用
+    user_cleanup_batch_size: int = 100    # 每次清理的最大用户数
+
+    @property
+    def allowed_extensions_list(self) -> list[str]:
+        return [ext.strip() for ext in self.allowed_extensions.split(",") if ext.strip()]
+
+    model_config = {"env_file": ".env"}
+
+
+@lru_cache()
+def get_settings() -> Settings:
+    return Settings()
