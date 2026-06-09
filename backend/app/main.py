@@ -2,20 +2,45 @@ import os
 import secrets
 import asyncio
 import logging
+import shutil
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi import Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
+
+# 初始化日志（必须在其他导入之前）
+from app.logging_config import setup_logging
+setup_logging()
+
 from app.config import get_settings
 from app.database import init_db, async_session
 from app.services.storage import ensure_upload_dirs
-from app.services.cloud_ocr import close_http_client
+from app.services.cloud_ocr import close_http_client as close_ocr_client
+from app.services.dingtalk import close_http_client as close_dingtalk_client
 from app.api import auth, tools, software, shared_tools, categories, users, software_compliance, bank_codes
 from app.models.user import User
 from app.utils.security import hash_password
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
+
+# Sentry 集成（可选）
+if settings.sentry_dsn:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.fastapi import FastApiIntegration
+        sentry_sdk.init(
+            dsn=settings.sentry_dsn,
+            integrations=[FastApiIntegration()],
+            traces_sample_rate=0.1,
+            environment="production",
+        )
+        logger.info("Sentry 已启用")
+    except ImportError:
+        logger.warning("sentry-sdk 未安装，跳过 Sentry 集成")
 
 
 async def periodic_cleanup():
@@ -102,7 +127,8 @@ async def lifespan(app: FastAPI):
 
     # 关闭时
     cleanup_task.cancel()
-    await close_http_client()
+    await close_ocr_client()
+    await close_dingtalk_client()
     logger.info("已停止后台服务")
 
 
@@ -124,7 +150,25 @@ async def add_security_headers(request, call_next):
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    # 添加 CSP 响应头
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: https:; "
+        "font-src 'self' data:;"
+    )
     return response
+
+
+# 全局异常处理器
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.exception(f"未处理的异常: {exc}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "服务器内部错误，请稍后重试"}
+    )
 
 
 app.include_router(auth.router)
@@ -145,11 +189,18 @@ async def create_admin_user():
             initial_password = os.environ.get("INITIAL_ADMIN_PASSWORD")
             if not initial_password:
                 # 首次启动时生成随机密码
-                initial_password = secrets.token_urlsafe(12)
-                logger.warning("==================================================")
-                logger.warning(f"⚠️ 生成的管理员密码: {initial_password}")
-                logger.warning("请立即登录并修改密码，或设置 INITIAL_ADMIN_PASSWORD 环境变量")
-                logger.warning("==================================================")
+                initial_password = secrets.token_urlsafe(16)
+                # 将密码写入文件而非打印到日志
+                password_file = os.path.join(os.path.expanduser("~"), ".biztoolbox_admin_password")
+                try:
+                    with open(password_file, "w") as f:
+                        f.write(initial_password)
+                    os.chmod(password_file, 0o600)  # 仅所有者可读
+                    logger.warning(f"⚠️ 已生成管理员密码，请查看文件: {password_file}")
+                    logger.warning("请立即登录并修改密码，或设置 INITIAL_ADMIN_PASSWORD 环境变量")
+                except Exception as e:
+                    logger.error(f"无法写入密码文件: {e}")
+                    logger.warning("请设置 INITIAL_ADMIN_PASSWORD 环境变量")
 
             admin = User(
                 username="admin",
@@ -163,16 +214,39 @@ async def create_admin_user():
 
 @app.get("/api/health")
 async def health_check():
-    """健康检查端点（不返回敏感配置信息）"""
-    health = {"status": "ok", "name": settings.app_name}
+    """增强版健康检查端点"""
+    health = {
+        "status": "ok",
+        "name": settings.app_name,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
 
     # 检查数据库连接
     try:
         async with async_session() as session:
             await session.execute(text("SELECT 1"))
         health["database"] = "connected"
-    except Exception:
+    except Exception as e:
         health["status"] = "degraded"
-        health["database"] = "error"
+        health["database"] = f"error: {str(e)[:50]}"
+
+    # 检查磁盘空间
+    try:
+        upload_dir = settings.upload_dir
+        if os.path.exists(upload_dir):
+            disk = shutil.disk_usage(upload_dir)
+            disk_percent = disk.used / disk.total * 100
+            health["disk"] = {
+                "used_gb": round(disk.used / 1024**3, 2),
+                "total_gb": round(disk.total / 1024**3, 2),
+                "percent": round(disk_percent, 1)
+            }
+            if disk_percent > 90:
+                health["status"] = "degraded"
+                health["disk_warning"] = "磁盘空间不足 10%"
+        else:
+            health["disk"] = "upload_dir not found"
+    except Exception as e:
+        health["disk"] = f"error: {str(e)[:50]}"
 
     return health

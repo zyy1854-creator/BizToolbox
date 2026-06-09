@@ -4,13 +4,18 @@ from app.config import get_settings
 
 settings = get_settings()
 
+# 数据库连接池配置（支持从环境变量配置）
+# 注意：多 worker 模式下，总连接数 = (pool_size + max_overflow) * workers
+pool_size = getattr(settings, 'db_pool_size', 5)
+max_overflow = getattr(settings, 'db_max_overflow', 5)
+
 engine = create_async_engine(
     settings.database_url,
     echo=settings.debug,
-    pool_size=5,
-    max_overflow=2,
+    pool_size=pool_size,
+    max_overflow=max_overflow,
     pool_timeout=30,
-    pool_recycle=1800,
+    pool_recycle=1800,  # 30 分钟
     pool_pre_ping=True,
 )
 async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)

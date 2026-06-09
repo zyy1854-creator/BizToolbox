@@ -1,9 +1,11 @@
 import httpx
 import secrets
+import logging
 from urllib.parse import urlencode
 from datetime import datetime, timedelta
 from app.config import get_settings
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
 
 DINGTALK_AUTH_URL = "https://login.dingtalk.com/oauth2/auth"
@@ -13,6 +15,28 @@ DINGTALK_USERINFO_URL = "https://api.dingtalk.com/v1.0/contact/users/me"
 # OAuth state 存储（防止 CSRF 攻击）
 _oauth_states: dict[str, datetime] = {}
 STATE_EXPIRE_MINUTES = 10
+
+# 共享的 HTTP 客户端（连接池复用）
+_http_client: httpx.AsyncClient | None = None
+
+
+async def get_http_client() -> httpx.AsyncClient:
+    """获取共享的 HTTP 客户端"""
+    global _http_client
+    if _http_client is None or _http_client.is_closed:
+        _http_client = httpx.AsyncClient(
+            timeout=httpx.Timeout(30.0, connect=10.0),
+            limits=httpx.Limits(max_connections=10, max_keepalive_connections=5)
+        )
+    return _http_client
+
+
+async def close_http_client():
+    """关闭 HTTP 客户端"""
+    global _http_client
+    if _http_client:
+        await _http_client.aclose()
+        _http_client = None
 
 
 def get_auth_url() -> tuple[str, str]:
@@ -48,25 +72,51 @@ def verify_state(state: str) -> bool:
 
 
 async def get_access_token(code: str) -> dict:
-    async with httpx.AsyncClient(timeout=httpx.Timeout(10.0)) as client:
-        resp = await client.post(
-            DINGTALK_TOKEN_URL,
-            json={
-                "clientId": settings.dingtalk_app_key,
-                "clientSecret": settings.dingtalk_app_secret,
-                "code": code,
-                "grantType": "authorization_code",
-            },
-        )
-        resp.raise_for_status()
-        return resp.json()
+    """获取访问令牌（带重试机制）"""
+    client = await get_http_client()
+
+    for attempt in range(3):
+        try:
+            resp = await client.post(
+                DINGTALK_TOKEN_URL,
+                json={
+                    "clientId": settings.dingtalk_app_key,
+                    "clientSecret": settings.dingtalk_app_secret,
+                    "code": code,
+                    "grantType": "authorization_code",
+                },
+            )
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.TimeoutException as e:
+            if attempt < 2:
+                logger.warning(f"钉钉 API 超时，重试 {attempt + 1}/3: {e}")
+                continue
+            logger.error(f"钉钉 API 超时，已达最大重试次数: {e}")
+            raise
+        except httpx.HTTPStatusError as e:
+            logger.error(f"钉钉 API 返回错误: {e.response.status_code} - {e.response.text}")
+            raise
 
 
 async def get_user_info(access_token: str) -> dict:
-    async with httpx.AsyncClient(timeout=httpx.Timeout(10.0)) as client:
-        resp = await client.get(
-            DINGTALK_USERINFO_URL,
-            headers={"x-acs-dingtalk-access-token": access_token},
-        )
-        resp.raise_for_status()
-        return resp.json()
+    """获取用户信息（带重试机制）"""
+    client = await get_http_client()
+
+    for attempt in range(3):
+        try:
+            resp = await client.get(
+                DINGTALK_USERINFO_URL,
+                headers={"x-acs-dingtalk-access-token": access_token},
+            )
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.TimeoutException as e:
+            if attempt < 2:
+                logger.warning(f"钉钉 API 超时，重试 {attempt + 1}/3: {e}")
+                continue
+            logger.error(f"钉钉 API 超时，已达最大重试次数: {e}")
+            raise
+        except httpx.HTTPStatusError as e:
+            logger.error(f"钉钉 API 返回错误: {e.response.status_code} - {e.response.text}")
+            raise

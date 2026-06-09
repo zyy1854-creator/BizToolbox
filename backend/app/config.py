@@ -35,6 +35,15 @@ class Settings(BaseSettings):
     user_inactive_days: int = 30          # 超过此天数未登录自动停用
     user_cleanup_batch_size: int = 100    # 每次清理的最大用户数
 
+    # 数据库连接池配置
+    # 注意：多 worker 模式下，总连接数 = (pool_size + max_overflow) * workers
+    db_pool_size: int = 5                 # 连接池核心连接数
+    db_max_overflow: int = 5              # 连接池溢出连接数
+
+    # 日志和监控配置
+    log_level: str = "INFO"               # 日志级别
+    sentry_dsn: str = ""                  # Sentry DSN（可选，用于错误监控）
+
     @property
     def allowed_extensions_list(self) -> list[str]:
         return [ext.strip() for ext in self.allowed_extensions.split(",") if ext.strip()]

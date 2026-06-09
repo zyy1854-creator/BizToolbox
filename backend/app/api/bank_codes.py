@@ -1,6 +1,6 @@
 import os
 import math
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Response
 from sqlalchemy import select, func, or_, and_, delete, text, literal_column
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
@@ -123,10 +123,12 @@ async def list_bank_codes(
 
 @router.get("/banks", response_model=list[str])
 async def get_banks(
+    response: Response,
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    """获取银行名称列表（用于筛选下拉框）"""
+    """获取银行名称列表（用于筛选下拉框，缓存 1 小时）"""
+    response.headers["Cache-Control"] = "private, max-age=3600"
     stmt = select(BankCode.bank_name).distinct().order_by(BankCode.bank_name)
     result = await db.execute(stmt)
     return [row[0] for row in result.all()]
@@ -134,10 +136,12 @@ async def get_banks(
 
 @router.get("/provinces", response_model=list[str])
 async def get_provinces(
+    response: Response,
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    """获取省份列表"""
+    """获取省份列表（缓存 1 小时）"""
+    response.headers["Cache-Control"] = "private, max-age=3600"
     stmt = select(BankCode.province).distinct().order_by(BankCode.province)
     result = await db.execute(stmt)
     return [row[0] for row in result.all()]
@@ -145,11 +149,13 @@ async def get_provinces(
 
 @router.get("/cities", response_model=list[str])
 async def get_cities(
+    response: Response,
     province: str = Query(..., description="省份名称"),
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    """获取城市列表（按省份）"""
+    """获取城市列表（按省份，缓存 1 小时）"""
+    response.headers["Cache-Control"] = "private, max-age=3600"
     stmt = (
         select(BankCode.city)
         .distinct()

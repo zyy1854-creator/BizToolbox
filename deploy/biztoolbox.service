@@ -1,14 +1,39 @@
 [Unit]
 Description=BizToolbox Backend
+Documentation=https://github.com/yourorg/BizToolbox
 After=network.target postgresql.service
+Wants=network-online.target
 
 [Service]
 Type=simple
 User=YOUR_DEPLOY_USER                                    # 替换为部署用户
 WorkingDirectory=/home/YOUR_DEPLOY_USER/BizToolbox/backend
-ExecStart=/home/YOUR_DEPLOY_USER/BizToolbox/backend/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+EnvironmentFile=/home/YOUR_DEPLOY_USER/BizToolbox/backend/.env
+
+# 多 worker 模式（建议根据 CPU 核心数调整）
+ExecStart=/home/YOUR_DEPLOY_USER/BizToolbox/backend/venv/bin/uvicorn \
+    app.main:app --host 127.0.0.1 --port 8000 --workers 4
+
+# 重启策略
 Restart=always
 RestartSec=5
+
+# 优雅关闭
+TimeoutStopSec=30
+KillSignal=SIGTERM
+KillMode=mixed
+
+# 资源限制
+MemoryMax=2G
+MemoryHigh=1.5G
+CPUQuota=200%
+
+# 文件描述符限制（并发连接需要）
+LimitNOFILE=65535
+
+# 安全加固
+NoNewPrivileges=yes
+PrivateTmp=yes
 
 [Install]
 WantedBy=multi-user.target

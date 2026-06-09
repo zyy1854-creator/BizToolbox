@@ -1,4 +1,5 @@
 import os
+import re
 import uuid
 import aiofiles
 from datetime import datetime
@@ -35,10 +36,33 @@ def _ensure_dir(path: str):
     os.makedirs(path, exist_ok=True)
 
 
+def sanitize_filename(filename: str) -> str:
+    """
+    安全地清理文件名，防止路径遍历攻击
+    与 tools.py 中的实现保持一致
+    """
+    if not filename:
+        return "unknown"
+
+    # 获取基本文件名（去除路径）
+    safe = os.path.basename(filename)
+
+    # 移除危险字符，保留中文、字母、数字、下划线、连字符、点
+    safe = re.sub(r'[^\w\-\.一-龥]', '_', safe)
+
+    # 限制长度
+    if len(safe) > 100:
+        name, ext = os.path.splitext(safe)
+        safe = name[:95] + ext
+
+    return safe
+
+
 def _safe_filename(original: str) -> str:
+    """生成安全的唯一文件名"""
     ts = datetime.now().strftime("%Y%m%d%H%M%S")
     uid = uuid.uuid4().hex[:8]
-    safe_name = original.replace("\\", "/").split("/")[-1]
+    safe_name = sanitize_filename(original)
     return f"{ts}_{uid}_{safe_name}"
 
 

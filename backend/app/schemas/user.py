@@ -17,6 +17,16 @@ class UserOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class UserListOut(BaseModel):
+    """用户列表响应（分页）"""
+    items: list[UserOut]
+    total: int
+    skip: int
+    limit: int
+
+    model_config = {"from_attributes": True}
+
+
 class UserAdminUpdate(BaseModel):
     is_admin: bool
 

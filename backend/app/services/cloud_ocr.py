@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import time
+import asyncio
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Optional
@@ -17,22 +18,30 @@ settings = get_settings()
 
 # 共享的 HTTP 客户端实例
 _http_client: Optional[httpx.AsyncClient] = None
+_client_lock = asyncio.Lock()
 
 
-def get_http_client() -> httpx.AsyncClient:
-    """获取共享的 HTTP 客户端"""
+async def get_http_client() -> httpx.AsyncClient:
+    """获取共享的 HTTP 客户端（线程安全）"""
     global _http_client
-    if _http_client is None:
-        _http_client = httpx.AsyncClient(timeout=30.0)
+    if _http_client is None or _http_client.is_closed:
+        async with _client_lock:
+            # 双重检查，防止竞争条件
+            if _http_client is None or _http_client.is_closed:
+                _http_client = httpx.AsyncClient(
+                    timeout=httpx.Timeout(30.0, connect=10.0),
+                    limits=httpx.Limits(max_connections=10, max_keepalive_connections=5)
+                )
     return _http_client
 
 
 async def close_http_client():
     """关闭共享的 HTTP 客户端"""
     global _http_client
-    if _http_client is not None:
-        await _http_client.aclose()
-        _http_client = None
+    async with _client_lock:
+        if _http_client is not None:
+            await _http_client.aclose()
+            _http_client = None
 
 
 @dataclass
@@ -89,25 +98,35 @@ class BaiduOCRProvider(CloudOCRProvider):
         if not self.is_configured():
             raise ValueError("百度 OCR 未配置 API Key")
 
-        client = get_http_client()
-        resp = await client.post(
-            "https://aip.baidubce.com/oauth/2.0/token",
-            params={
-                "grant_type": "client_credentials",
-                "client_id": self.api_key,
-                "client_secret": self.secret_key
-            },
-            timeout=10.0
-        )
-        data = resp.json()
+        client = await get_http_client()
 
-        if "error" in data:
-            raise ValueError(f"百度 OCR 认证失败: {data.get('error_description')}")
+        # 重试机制
+        for attempt in range(3):
+            try:
+                resp = await client.post(
+                    "https://aip.baidubce.com/oauth/2.0/token",
+                    params={
+                        "grant_type": "client_credentials",
+                        "client_id": self.api_key,
+                        "client_secret": self.secret_key
+                    },
+                    timeout=10.0
+                )
+                data = resp.json()
 
-        self._access_token = data["access_token"]
-        self._token_expires = time.time() + data.get("expires_in", 86400) - 300
+                if "error" in data:
+                    raise ValueError(f"百度 OCR 认证失败: {data.get('error_description')}")
 
-        return self._access_token
+                self._access_token = data["access_token"]
+                self._token_expires = time.time() + data.get("expires_in", 86400) - 300
+
+                return self._access_token
+
+            except httpx.TimeoutException as e:
+                if attempt < 2:
+                    logger.warning(f"百度 OCR 认证超时，重试 {attempt + 1}/3")
+                    continue
+                raise
 
     async def recognize(self, image_bytes: bytes) -> OCRResult:
         """调用百度 OCR 识别图片"""
@@ -115,20 +134,30 @@ class BaiduOCRProvider(CloudOCRProvider):
             token = await self._get_access_token()
             base64_image = base64.b64encode(image_bytes).decode()
 
-            client = get_http_client()
-            resp = await client.post(
-                "https://aip.baidubce.com/rest/2.0/ocr/v1/general_basic",
-                params={"access_token": token},
-                data={"image": base64_image},
-                headers={"Content-Type": "application/x-www-form-urlencoded"}
-            )
-            data = resp.json()
+            client = await get_http_client()
 
-            if "error_code" in data:
-                return OCRResult("", False, data.get("error_msg", "未知错误"))
+            # 重试机制
+            for attempt in range(3):
+                try:
+                    resp = await client.post(
+                        "https://aip.baidubce.com/rest/2.0/ocr/v1/general_basic",
+                        params={"access_token": token},
+                        data={"image": base64_image},
+                        headers={"Content-Type": "application/x-www-form-urlencoded"}
+                    )
+                    data = resp.json()
 
-            words = [item["words"] for item in data.get("words_result", [])]
-            return OCRResult("\n".join(words), True)
+                    if "error_code" in data:
+                        return OCRResult("", False, data.get("error_msg", "未知错误"))
+
+                    words = [item["words"] for item in data.get("words_result", [])]
+                    return OCRResult("\n".join(words), True)
+
+                except httpx.TimeoutException as e:
+                    if attempt < 2:
+                        logger.warning(f"百度 OCR 识别超时，重试 {attempt + 1}/3")
+                        continue
+                    return OCRResult("", False, f"OCR 超时: {e}")
 
         except Exception as e:
             logger.error(f"百度 OCR 调用失败: {e}")
@@ -217,23 +246,33 @@ class TencentOCRProvider(CloudOCRProvider):
 
             headers = self._generate_signature(payload_str, timestamp)
 
-            client = get_http_client()
-            resp = await client.post(
-                "https://ocr.tencentcloudapi.com",
-                content=payload_str,
-                headers=headers
-            )
-            data = resp.json()
+            client = await get_http_client()
 
-            if "Response" in data:
-                response = data["Response"]
-                if "Error" in response:
-                    return OCRResult("", False, response["Error"].get("Message", "未知错误"))
+            # 重试机制
+            for attempt in range(3):
+                try:
+                    resp = await client.post(
+                        "https://ocr.tencentcloudapi.com",
+                        content=payload_str,
+                        headers=headers
+                    )
+                    data = resp.json()
 
-                texts = [item["DetectedText"] for item in response.get("TextDetections", [])]
-                return OCRResult("\n".join(texts), True)
+                    if "Response" in data:
+                        response = data["Response"]
+                        if "Error" in response:
+                            return OCRResult("", False, response["Error"].get("Message", "未知错误"))
 
-            return OCRResult("", False, "响应格式错误")
+                        texts = [item["DetectedText"] for item in response.get("TextDetections", [])]
+                        return OCRResult("\n".join(texts), True)
+
+                    return OCRResult("", False, "响应格式错误")
+
+                except httpx.TimeoutException as e:
+                    if attempt < 2:
+                        logger.warning(f"腾讯云 OCR 识别超时，重试 {attempt + 1}/3")
+                        continue
+                    return OCRResult("", False, f"OCR 超时: {e}")
 
         except Exception as e:
             logger.error(f"腾讯云 OCR 调用失败: {e}")

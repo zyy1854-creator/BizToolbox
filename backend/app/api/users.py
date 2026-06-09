@@ -1,22 +1,42 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.user import User
-from app.schemas.user import UserOut, UserAdminUpdate, UserCreate, UserActiveUpdate
+from app.schemas.user import UserOut, UserAdminUpdate, UserCreate, UserActiveUpdate, UserListOut
 from app.utils.dependencies import get_admin_user
 from app.utils.security import hash_password
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
 
-@router.get("", response_model=list[UserOut])
+@router.get("", response_model=UserListOut)
 async def list_users(
+    skip: int = Query(0, ge=0, description="跳过的记录数"),
+    limit: int = Query(20, ge=1, le=100, description="返回的记录数"),
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_admin_user),
 ):
-    result = await db.execute(select(User).order_by(User.created_at.desc()))
-    return result.scalars().all()
+    """获取用户列表（分页）"""
+    # 获取总数
+    count_result = await db.execute(select(func.count(User.id)))
+    total = count_result.scalar()
+
+    # 获取分页数据
+    result = await db.execute(
+        select(User)
+        .order_by(User.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+    )
+    users = result.scalars().all()
+
+    return UserListOut(
+        items=users,
+        total=total,
+        skip=skip,
+        limit=limit,
+    )
 
 
 @router.post("", response_model=UserOut)

@@ -7,7 +7,7 @@ import asyncio
 import logging
 from datetime import datetime
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, File, Form
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
@@ -775,8 +775,9 @@ async def get_pdf_info(
 
 
 @router.get("/list")
-async def list_tools():
-    """返回可用工具列表"""
+async def list_tools(response: Response):
+    """返回可用工具列表（缓存 1 小时）"""
+    response.headers["Cache-Control"] = "public, max-age=3600"
     return [
         {"id": "password-generator", "name": "密码生成器", "category": "文本工具", "type": "frontend", "icon": "Lock"},
         {"id": "json-formatter", "name": "JSON格式化", "category": "文本工具", "type": "frontend", "icon": "Operation"},
