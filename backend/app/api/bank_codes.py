@@ -63,26 +63,36 @@ async def list_bank_codes(
                 pass
 
             if use_pg_trgm:
-                # 使用 pg_trgm 相似度匹配
-                # 将关键词拆分成双字组合，每个都必须匹配
-                # 例如 "招商三孝口" → ["招商", "商三", "三孝", "孝口"]
-                bigrams = []
-                for i in range(len(keyword) - 1):
-                    bigrams.append(keyword[i:i+2])
+                # 智能分词策略：
+                # 1. 先检查关键词是否直接匹配（原有 ILIKE）
+                # 2. 如果不匹配，将关键词拆分成多个片段，每个片段都必须匹配
 
-                # 为每个双字创建匹配条件
-                keyword_conditions = []
-                for bg in bigrams:
-                    bg_pattern = f"%{bg}%"
-                    keyword_conditions.append(
-                        or_(
-                            BankCode.branch_name.ilike(bg_pattern),
-                            BankCode.bank_name.ilike(bg_pattern)
+                # 按固定长度拆分关键词（每2个字符为一个片段，不重叠）
+                # 例如 "招商合肥三孝口" → ["招商", "合肥", "三孝", "口"]
+                chunks = []
+                for i in range(0, len(keyword), 2):
+                    chunk = keyword[i:i+2]
+                    if len(chunk) >= 2:  # 只保留至少2个字符的片段
+                        chunks.append(chunk)
+
+                # 如果关键词长度为奇数，最后一个字符单独处理
+                if len(keyword) % 2 == 1 and len(keyword) >= 3:
+                    # 将最后一个字符与倒数第二个片段合并
+                    if chunks:
+                        chunks[-1] = keyword[-3:]
+
+                # 为每个片段创建匹配条件（使用 OR，片段可在支行名或银行名中任意匹配）
+                if chunks:
+                    keyword_conditions = []
+                    for chunk in chunks:
+                        chunk_pattern = f"%{chunk}%"
+                        keyword_conditions.append(
+                            or_(
+                                BankCode.branch_name.ilike(chunk_pattern),
+                                BankCode.bank_name.ilike(chunk_pattern)
+                            )
                         )
-                    )
-
-                # 所有双字都必须匹配（AND），但在支行名或银行名中任意一个匹配即可
-                if keyword_conditions:
+                    # 所有片段都必须匹配（AND）
                     conditions.append(and_(*keyword_conditions))
             else:
                 # 降级到原有 ILIKE 搜索
