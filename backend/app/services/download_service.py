@@ -6,7 +6,7 @@ from typing import Optional
 
 # 内存中存储临时下载 token 和 SSE token
 _download_tokens: dict[str, dict] = {}
-_token_lock = threading.Lock()  # 并发安全保护
+_token_lock = threading.RLock()  # 可重入锁，支持嵌套调用
 MAX_TOKENS = 10000  # 最大 token 数量
 
 
@@ -26,21 +26,22 @@ def create_download_token(file_path: str, filename: str, user_id: int, expires_m
     Raises:
         RuntimeError: token 字典已满
     """
-    # 检查字典大小，超过限制时先清理过期 token
-    if len(_download_tokens) >= MAX_TOKENS:
-        cleanup_expired_tokens()
+    with _token_lock:
+        # 检查字典大小，超过限制时先清理过期 token
         if len(_download_tokens) >= MAX_TOKENS:
-            raise RuntimeError("下载服务繁忙，请稍后重试")
+            cleanup_expired_tokens()  # 已在锁内，使用 RLock 避免死锁
+            if len(_download_tokens) >= MAX_TOKENS:
+                raise RuntimeError("下载服务繁忙，请稍后重试")
 
-    token = secrets.token_urlsafe(32)
-    _download_tokens[token] = {
-        "type": "download",
-        "file_path": file_path,
-        "filename": filename,
-        "user_id": user_id,
-        "expires": datetime.now() + timedelta(minutes=expires_minutes)
-    }
-    return token
+        token = secrets.token_urlsafe(32)
+        _download_tokens[token] = {
+            "type": "download",
+            "file_path": file_path,
+            "filename": filename,
+            "user_id": user_id,
+            "expires": datetime.now() + timedelta(minutes=expires_minutes)
+        }
+        return token
 
 
 def get_download_info(token: str) -> Optional[dict]:
@@ -86,14 +87,15 @@ def create_sse_token(user_id: int, task_id: str, expires_minutes: int = 10) -> s
     Returns:
         token: SSE token
     """
-    token = secrets.token_urlsafe(32)
-    _download_tokens[token] = {
-        "type": "sse",
-        "user_id": user_id,
-        "task_id": task_id,
-        "expires": datetime.now() + timedelta(minutes=expires_minutes)
-    }
-    return token
+    with _token_lock:
+        token = secrets.token_urlsafe(32)
+        _download_tokens[token] = {
+            "type": "sse",
+            "user_id": user_id,
+            "task_id": task_id,
+            "expires": datetime.now() + timedelta(minutes=expires_minutes)
+        }
+        return token
 
 
 def verify_sse_token(token: str, task_id: str) -> Optional[int]:
