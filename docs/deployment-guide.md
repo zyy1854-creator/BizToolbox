@@ -65,7 +65,35 @@ CREATE DATABASE biztoolbox OWNER biztoolbox;
 \q
 ```
 
-### 2.5 安装 Nginx
+### 2.5 安装 PostgreSQL 中文分词扩展（zhparser）
+
+用于联行号查询的全文搜索功能：
+
+```bash
+# 安装编译依赖
+sudo apt install -y postgresql-server-dev-all build-essential
+
+# 下载并安装 zhparser
+git clone https://github.com/amutu/zhparser.git
+cd zhparser
+SCRAM_SHA_256=on make && sudo make install
+
+# 在数据库中启用扩展
+sudo -u postgres psql -d biztoolbox -c "CREATE EXTENSION zhparser;"
+
+# 创建全文搜索配置
+sudo -u postgres psql -d biztoolbox -c "CREATE TEXT SEARCH CONFIGURATION zh (PARSER = zhparser);"
+sudo -u postgres psql -d biztoolbox -c "ALTER TEXT SEARCH CONFIGURATION zh ADD MAPPING FOR n,v,a,i,e,l WITH simple;"
+```
+
+验证安装：
+```bash
+sudo -u postgres psql -d biztoolbox -c "SELECT * FROM pg_ts_config WHERE cfgname = 'zh';"
+```
+
+预期返回包含 `zh` 配置行。
+
+### 2.6 安装 Nginx
 
 ```bash
 sudo apt install -y nginx
@@ -73,7 +101,7 @@ sudo systemctl start nginx
 sudo systemctl enable nginx
 ```
 
-### 2.6 安装 LibreOffice（Word 转 PDF 依赖）
+### 2.7 安装 LibreOffice（Word 转 PDF 依赖）
 
 ```bash
 sudo apt install -y libreoffice-core libreoffice-writer
@@ -160,7 +188,30 @@ INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 ```
 
-按 `Ctrl+C` 停止，接下来配置 Nginx。
+按 `Ctrl+C` 停止。
+
+### 3.5 执行数据库迁移
+
+执行 Alembic 迁移以添加全文搜索索引：
+
+```bash
+cd /home/ubuntu/biztoolbox/backend
+source venv/bin/activate
+
+# 查看待执行的迁移
+alembic current
+
+# 执行迁移
+alembic upgrade head
+```
+
+迁移会自动：
+- 创建 `search_vector` 列
+- 创建 GIN 索引
+- 创建自动更新触发器
+- 为现有数据生成全文搜索向量
+
+### 3.6 构建前端
 
 ### 3.5 构建前端
 
