@@ -14,9 +14,9 @@
       <el-form-item label="关键词">
         <el-input
           v-model="queryParams.keyword"
-          placeholder="银行名/支行名"
+          placeholder="支持模糊搜索，如：招商三孝口"
           clearable
-          style="width: 200px"
+          style="width: 240px"
           @keyup.enter="handleSearch"
         />
       </el-form-item>
