@@ -29,6 +29,8 @@ async def periodic_cleanup():
             from datetime import datetime, timezone, timedelta
             from sqlalchemy import update, or_
 
+            now = datetime.now(timezone.utc)
+
             cleanup_expired_tokens()
             task_manager.cleanup_old_tasks(max_age_hours=24)
 
@@ -48,7 +50,6 @@ async def periodic_cleanup():
 
             # 自动停用长期未登录的非管理员用户
             async with async_session() as session:
-                now = datetime.now(timezone.utc)
                 inactive_cutoff = now - timedelta(days=settings.user_inactive_days)
                 # 从未登录的用户，需要 created_at 超过 7 天才停用
                 created_cutoff = now - timedelta(days=7)
