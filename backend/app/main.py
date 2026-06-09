@@ -9,6 +9,7 @@ from sqlalchemy import select, text
 from app.config import get_settings
 from app.database import init_db, async_session
 from app.services.storage import ensure_upload_dirs
+from app.services.cloud_ocr import close_http_client
 from app.api import auth, tools, software, shared_tools, categories, users, software_compliance, bank_codes
 from app.models.user import User
 from app.utils.security import hash_password
@@ -18,9 +19,9 @@ settings = get_settings()
 
 
 async def periodic_cleanup():
-    """定时清理任务：每小时执行一次"""
+    """定时清理任务：每10分钟执行一次"""
     while True:
-        await asyncio.sleep(3600)  # 1小时
+        await asyncio.sleep(600)  # 10分钟
         try:
             from app.services.download_service import cleanup_expired_tokens
             from app.services.task_manager import task_manager
@@ -31,6 +32,20 @@ async def periodic_cleanup():
             cleanup_expired_tokens()
             task_manager.cleanup_old_tasks(max_age_hours=24)
 
+            # 清理超过 24 小时的临时文件
+            temp_dir = os.path.join(settings.upload_dir, "temp")
+            if os.path.exists(temp_dir):
+                cutoff = now - timedelta(hours=24)
+                for filename in os.listdir(temp_dir):
+                    filepath = os.path.join(temp_dir, filename)
+                    if os.path.isfile(filepath):
+                        try:
+                            file_mtime = datetime.fromtimestamp(os.path.getmtime(filepath), tz=timezone.utc)
+                            if file_mtime < cutoff:
+                                os.remove(filepath)
+                        except OSError:
+                            pass
+
             # 自动停用长期未登录的非管理员用户
             async with async_session() as session:
                 now = datetime.now(timezone.utc)
@@ -40,14 +55,14 @@ async def periodic_cleanup():
 
                 result = await session.execute(
                     update(User)
-                    .where(User.is_admin == False)
-                    .where(User.is_active == True)
+                    .where(User.is_admin.is_(False))
+                    .where(User.is_active.is_(True))
                     .where(
                         or_(
                             # 有登录记录但长期未登录
                             User.last_login_at < inactive_cutoff,
                             # 从未登录且创建时间超过 7 天
-                            (User.last_login_at == None) & (User.created_at < created_cutoff)
+                            User.last_login_at.is_(None) & (User.created_at < created_cutoff)
                         )
                     )
                     .values(is_active=False)
@@ -86,7 +101,8 @@ async def lifespan(app: FastAPI):
 
     # 关闭时
     cleanup_task.cancel()
-    logger.info("已停止后台清理任务")
+    await close_http_client()
+    logger.info("已停止后台服务")
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)

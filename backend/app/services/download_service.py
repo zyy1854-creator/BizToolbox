@@ -1,10 +1,12 @@
 """通用下载服务 - 临时下载 token 管理"""
 import secrets
+import threading
 from datetime import datetime, timedelta
 from typing import Optional
 
 # 内存中存储临时下载 token 和 SSE token
 _download_tokens: dict[str, dict] = {}
+_token_lock = threading.Lock()  # 并发安全保护
 MAX_TOKENS = 10000  # 最大 token 数量
 
 
@@ -51,24 +53,25 @@ def get_download_info(token: str) -> Optional[dict]:
     Returns:
         dict: 包含 file_path, filename, user_id 的字典，验证失败返回 None
     """
-    token_data = _download_tokens.get(token)
-    if not token_data or token_data.get("type") != "download":
-        return None
+    with _token_lock:
+        token_data = _download_tokens.get(token)
+        if not token_data or token_data.get("type") != "download":
+            return None
 
-    if datetime.now() > token_data["expires"]:
-        del _download_tokens[token]
-        return None
+        if datetime.now() > token_data["expires"]:
+            del _download_tokens[token]
+            return None
 
-    # 改为限时多次使用（支持断点续传），最多使用 5 次
-    token_data["use_count"] = token_data.get("use_count", 0) + 1
-    if token_data["use_count"] >= 5:
-        del _download_tokens[token]
+        # 改为限时多次使用（支持断点续传），最多使用 5 次
+        token_data["use_count"] = token_data.get("use_count", 0) + 1
+        if token_data["use_count"] >= 5:
+            del _download_tokens[token]
 
-    return {
-        "file_path": token_data["file_path"],
-        "filename": token_data["filename"],
-        "user_id": token_data["user_id"],
-    }
+        return {
+            "file_path": token_data["file_path"],
+            "filename": token_data["filename"],
+            "user_id": token_data["user_id"],
+        }
 
 
 def create_sse_token(user_id: int, task_id: str, expires_minutes: int = 10) -> str:
@@ -104,23 +107,25 @@ def verify_sse_token(token: str, task_id: str) -> Optional[int]:
     Returns:
         user_id 或 None
     """
-    token_data = _download_tokens.get(token)
-    if not token_data or token_data.get("type") != "sse":
-        return None
+    with _token_lock:
+        token_data = _download_tokens.get(token)
+        if not token_data or token_data.get("type") != "sse":
+            return None
 
-    if datetime.now() > token_data["expires"]:
-        del _download_tokens[token]
-        return None
+        if datetime.now() > token_data["expires"]:
+            del _download_tokens[token]
+            return None
 
-    if token_data["task_id"] != task_id:
-        return None
+        if token_data["task_id"] != task_id:
+            return None
 
-    return token_data["user_id"]
+        return token_data["user_id"]
 
 
 def cleanup_expired_tokens():
     """清理过期 token（可定时调用）"""
-    now = datetime.now()
-    expired = [k for k, v in _download_tokens.items() if v["expires"] < now]
-    for k in expired:
-        del _download_tokens[k]
+    with _token_lock:
+        now = datetime.now()
+        expired = [k for k, v in _download_tokens.items() if v["expires"] < now]
+        for k in expired:
+            del _download_tokens[k]

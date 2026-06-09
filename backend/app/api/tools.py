@@ -368,7 +368,7 @@ async def create_conversion_task(
         if ext not in allowed_extensions[type]:
             raise HTTPException(status_code=400, detail=f"不支持的文件类型: {ext}")
 
-        safe_filename = (file.filename or "unknown").replace("\\", "/").split("/")[-1]
+        safe_filename = sanitize_filename(file.filename or "unknown")
         input_path = os.path.join(temp_dir, f"{uid}_{safe_filename}")
         output_path = os.path.join(temp_dir, f"{uid}_output.zip")
 
@@ -414,7 +414,7 @@ async def create_conversion_task(
                     detail=f"转换模式为 {convert_mode}，但文件 {f.filename} 扩展名是 {ext}"
                 )
 
-            safe_name = (f.filename or f"excel_{i}").replace("\\", "/").split("/")[-1]
+            safe_name = sanitize_filename(f.filename or f"excel_{i}")
             file_path = os.path.join(temp_dir, f"{uid}_{i}_{safe_name}")
             await save_upload_chunked(f, file_path)
             input_paths.append(file_path)
@@ -505,7 +505,7 @@ async def create_conversion_task(
         if ext not in allowed_extensions[type]:
             raise HTTPException(status_code=400, detail=f"不支持的文件类型: {ext}")
 
-        safe_filename = (file.filename or "unknown").replace("\\", "/").split("/")[-1]
+        safe_filename = sanitize_filename(file.filename or "unknown")
         input_path = os.path.join(temp_dir, f"{uid}_{safe_filename}")
         output_path = os.path.join(temp_dir, f"{uid}_output{OUTPUT_EXT[type]}")
 

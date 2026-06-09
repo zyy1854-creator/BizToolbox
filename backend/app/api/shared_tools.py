@@ -79,28 +79,19 @@ async def upload_shared_tool(
 @router.get("/{tool_id}/download-token")
 async def get_download_token(
     tool_id: int,
-    pending: bool = False,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """获取工具下载链接"""
-    if pending:
-        # 检查管理员权限
-        if not current_user.is_admin:
-            raise HTTPException(status_code=403, detail="只有管理员可以下载待审核工具")
-        stmt = select(SharedTool).where(SharedTool.id == tool_id, SharedTool.status == "pending")
-        result = await db.execute(stmt)
-        tool = result.scalar_one_or_none()
-        if tool is None:
-            raise HTTPException(status_code=404, detail="工具不存在")
-    else:
-        stmt = select(SharedTool).where(SharedTool.id == tool_id, SharedTool.status == "approved")
-        result = await db.execute(stmt)
-        tool = result.scalar_one_or_none()
-        if tool is None:
-            raise HTTPException(status_code=404, detail="工具不存在或未审核通过")
-        db.add(DownloadLog(user_id=current_user.id, resource_type="shared_tool", resource_id=tool.id))
-        await db.commit()
+    """获取已审核工具的下载链接"""
+    stmt = select(SharedTool).where(SharedTool.id == tool_id, SharedTool.status == "approved")
+    result = await db.execute(stmt)
+    tool = result.scalar_one_or_none()
+    if tool is None:
+        raise HTTPException(status_code=404, detail="工具不存在或未审核通过")
+
+    # 记录下载日志
+    db.add(DownloadLog(user_id=current_user.id, resource_type="shared_tool", resource_id=tool.id))
+    await db.commit()
 
     if not tool.file_path or not os.path.exists(tool.file_path):
         raise HTTPException(status_code=404, detail="文件不存在")
@@ -109,6 +100,30 @@ async def get_download_token(
     ext = os.path.splitext(tool.file_path)[1]
     filename = tool.name + ext
     token = create_download_token(tool.file_path, filename, current_user.id)
+
+    return {"download_url": f"/api/tools/download/{token}"}
+
+
+@router.get("/{tool_id}/pending-download-token")
+async def get_pending_download_token(
+    tool_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_admin_user),
+):
+    """获取待审核工具的下载链接（管理员专用）"""
+    stmt = select(SharedTool).where(SharedTool.id == tool_id, SharedTool.status == "pending")
+    result = await db.execute(stmt)
+    tool = result.scalar_one_or_none()
+    if tool is None:
+        raise HTTPException(status_code=404, detail="待审核工具不存在")
+
+    if not tool.file_path or not os.path.exists(tool.file_path):
+        raise HTTPException(status_code=404, detail="文件不存在")
+
+    # 生成临时下载 token
+    ext = os.path.splitext(tool.file_path)[1]
+    filename = tool.name + ext
+    token = create_download_token(tool.file_path, filename, _.id)
 
     return {"download_url": f"/api/tools/download/{token}"}
 

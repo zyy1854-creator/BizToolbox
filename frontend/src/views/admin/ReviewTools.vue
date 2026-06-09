@@ -62,7 +62,7 @@ async function handleReject(row) {
 async function download(row) {
   row._loading = true
   try {
-    const response = await fetchWithToken(`/api/shared-tools/${row.id}/download-token?pending=1`)
+    const response = await fetchWithToken(`/api/shared-tools/${row.id}/pending-download-token`)
 
     if (!response.ok) {
       row._loading = false
