@@ -53,50 +53,43 @@ async def list_bank_codes(
         # 关键词模糊查询（支行名或银行名）
         use_pg_trgm = False
         if keyword:
-            # 检测是否支持 pg_trgm
-            try:
-                check_stmt = text("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
-                check_result = await db.execute(check_stmt)
-                if check_result.fetchone():
-                    use_pg_trgm = True
-            except Exception:
-                pass
+            # 检测是否支持 pg_trgm（缓存检测结果在应用级别）
+            if not hasattr(list_bank_codes, '_pg_trgm_checked'):
+                try:
+                    check_stmt = text("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
+                    check_result = await db.execute(check_stmt)
+                    list_bank_codes._pg_trgm_available = bool(check_result.fetchone())
+                except Exception:
+                    list_bank_codes._pg_trgm_available = False
+                list_bank_codes._pg_trgm_checked = True
+            use_pg_trgm = getattr(list_bank_codes, '_pg_trgm_available', False)
 
-            if use_pg_trgm:
-                # 智能分词策略：
-                # 1. 先检查关键词是否直接匹配（原有 ILIKE）
-                # 2. 如果不匹配，将关键词拆分成多个片段，每个片段都必须匹配
+            # 对关键词进行长度限制
+            keyword = keyword[:50] if len(keyword) > 50 else keyword
 
-                # 按固定长度拆分关键词（每2个字符为一个片段，不重叠）
-                # 例如 "招商合肥三孝口" → ["招商", "合肥", "三孝", "口"]
-                chunks = []
-                for i in range(0, len(keyword), 2):
-                    chunk = keyword[i:i+2]
-                    if len(chunk) >= 2:  # 只保留至少2个字符的片段
-                        chunks.append(chunk)
+            if use_pg_trgm and len(keyword) >= 2:
+                # 智能分词策略：按每2个字符拆分成非重叠片段
+                # 例如 "招商合肥三孝口" → ["招商", "合肥", "孝口"]
+                chunks = [keyword[i:i+2] for i in range(0, len(keyword), 2)]
 
-                # 如果关键词长度为奇数，最后一个字符单独处理
-                if len(keyword) % 2 == 1 and len(keyword) >= 3:
-                    # 将最后一个字符与倒数第二个片段合并
-                    if chunks:
-                        chunks[-1] = keyword[-3:]
-
-                # 为每个片段创建匹配条件（使用 OR，片段可在支行名或银行名中任意匹配）
-                if chunks:
-                    keyword_conditions = []
-                    for chunk in chunks:
-                        chunk_pattern = f"%{chunk}%"
-                        keyword_conditions.append(
-                            or_(
-                                BankCode.branch_name.ilike(chunk_pattern),
-                                BankCode.bank_name.ilike(chunk_pattern)
-                            )
+                # 为每个片段创建匹配条件
+                keyword_conditions = []
+                for chunk in chunks:
+                    # 转义 LIKE 通配符
+                    chunk_escaped = chunk.replace('%', r'\%').replace('_', r'\_')
+                    chunk_pattern = f"%{chunk_escaped}%"
+                    keyword_conditions.append(
+                        or_(
+                            BankCode.branch_name.ilike(chunk_pattern),
+                            BankCode.bank_name.ilike(chunk_pattern)
                         )
-                    # 所有片段都必须匹配（AND）
-                    conditions.append(and_(*keyword_conditions))
+                    )
+                # 所有片段都必须匹配（AND）
+                conditions.append(and_(*keyword_conditions))
             else:
-                # 降级到原有 ILIKE 搜索
-                keyword_pattern = f"%{keyword}%"
+                # 降级到原有 ILIKE 搜索（单字符或 pg_trgm 不可用）
+                keyword_escaped = keyword.replace('%', r'\%').replace('_', r'\_')
+                keyword_pattern = f"%{keyword_escaped}%"
                 conditions.append(
                     or_(
                         BankCode.branch_name.ilike(keyword_pattern),
