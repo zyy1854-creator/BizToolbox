@@ -51,31 +51,39 @@ async def list_bank_codes(
             conditions.append(BankCode.city == city)
 
         # 关键词模糊查询（支行名或银行名）
-        use_fulltext = False
-        tsquery_str = None
+        use_pg_trgm = False
         if keyword:
-            # 检测是否支持全文搜索
+            # 检测是否支持 pg_trgm
             try:
-                # 检查 search_vector 列是否存在
-                check_stmt = text("""
-                    SELECT column_name FROM information_schema.columns
-                    WHERE table_name = 'bank_codes' AND column_name = 'search_vector'
-                """)
+                check_stmt = text("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
                 check_result = await db.execute(check_stmt)
                 if check_result.fetchone():
-                    use_fulltext = True
-                    # 将关键词转为 tsquery 格式（词之间用 & 连接）
-                    tsquery_str = " & ".join(keyword.split())
+                    use_pg_trgm = True
             except Exception:
                 pass
 
-            if use_fulltext and tsquery_str:
-                # 使用全文搜索
-                # 使用 op() 操作符进行全文搜索匹配
-                fulltext_condition = BankCode.search_vector.op('@@')(
-                    func.to_tsquery('zhparser', tsquery_str)
-                )
-                conditions.append(fulltext_condition)
+            if use_pg_trgm:
+                # 使用 pg_trgm 相似度匹配
+                # 将关键词拆分成双字组合，每个都必须匹配
+                # 例如 "招商三孝口" → ["招商", "商三", "三孝", "孝口"]
+                bigrams = []
+                for i in range(len(keyword) - 1):
+                    bigrams.append(keyword[i:i+2])
+
+                # 为每个双字创建匹配条件
+                keyword_conditions = []
+                for bg in bigrams:
+                    bg_pattern = f"%{bg}%"
+                    keyword_conditions.append(
+                        or_(
+                            BankCode.branch_name.ilike(bg_pattern),
+                            BankCode.bank_name.ilike(bg_pattern)
+                        )
+                    )
+
+                # 所有双字都必须匹配（AND），但在支行名或银行名中任意一个匹配即可
+                if keyword_conditions:
+                    conditions.append(and_(*keyword_conditions))
             else:
                 # 降级到原有 ILIKE 搜索
                 keyword_pattern = f"%{keyword}%"
@@ -94,29 +102,12 @@ async def list_bank_codes(
     total_result = await db.execute(count_stmt)
     total = total_result.scalar() or 0
 
-    # 分页和排序
+    # 分页
     offset = (page - 1) * page_size
+    stmt = stmt.order_by(BankCode.bank_code).offset(offset).limit(page_size)
 
-    # 如果使用全文搜索，添加相关性排序
-    if use_fulltext and tsquery_str:
-        # 添加相关性评分列
-        stmt = stmt.add_columns(
-            func.ts_rank(
-                BankCode.search_vector,
-                func.to_tsquery('zhparser', tsquery_str)
-            ).label('rank')
-        )
-        # 按相关性排序
-        stmt = stmt.order_by(text('rank DESC')).offset(offset).limit(page_size)
-
-        result = await db.execute(stmt)
-        # 返回的是元组 (BankCode, rank)，取第一个元素
-        items = [row[0] for row in result.all()]
-    else:
-        # 原有排序方式
-        stmt = stmt.order_by(BankCode.bank_code).offset(offset).limit(page_size)
-        result = await db.execute(stmt)
-        items = result.scalars().all()
+    result = await db.execute(stmt)
+    items = result.scalars().all()
 
     return BankCodeListOut(
         items=items,

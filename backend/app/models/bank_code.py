@@ -24,9 +24,6 @@ class BankCode(Base):
     branch_name: Mapped[str] = mapped_column(String(100), nullable=False, comment="支行名称")
     region_code: Mapped[str | None] = mapped_column(String(10), nullable=True, comment="地区码")
 
-    # 全文搜索向量（由触发器自动维护）
-    search_vector: Mapped[str | None] = mapped_column(nullable=True, comment="全文搜索向量")
-
     # 元数据
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -65,33 +65,24 @@ CREATE DATABASE biztoolbox OWNER biztoolbox;
 \q
 ```
 
-### 2.5 安装 PostgreSQL 中文分词扩展（zhparser）
+### 2.5 安装 PostgreSQL pg_trgm 扩展
 
-用于联行号查询的全文搜索功能：
+用于联行号查询的模糊搜索功能：
 
 ```bash
-# 安装编译依赖
-sudo apt install -y postgresql-server-dev-all build-essential
+# pg_trgm 通常已包含在 postgresql-contrib 中
+sudo apt install -y postgresql-contrib-14
 
-# 下载并安装 zhparser
-git clone https://github.com/amutu/zhparser.git
-cd zhparser
-SCRAM_SHA_256=on make && sudo make install
-
-# 在数据库中启用扩展
-sudo -u postgres psql -d biztoolbox -c "CREATE EXTENSION zhparser;"
-
-# 创建全文搜索配置
-sudo -u postgres psql -d biztoolbox -c "CREATE TEXT SEARCH CONFIGURATION zh (PARSER = zhparser);"
-sudo -u postgres psql -d biztoolbox -c "ALTER TEXT SEARCH CONFIGURATION zh ADD MAPPING FOR n,v,a,i,e,l WITH simple;"
+# 启用扩展
+sudo -u postgres psql -d biztoolbox -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;"
 ```
 
 验证安装：
 ```bash
-sudo -u postgres psql -d biztoolbox -c "SELECT * FROM pg_ts_config WHERE cfgname = 'zh';"
+sudo -u postgres psql -d biztoolbox -c "SELECT * FROM pg_extension WHERE extname = 'pg_trgm';"
 ```
 
-预期返回包含 `zh` 配置行。
+预期返回包含 `pg_trgm` 扩展行。
 
 ### 2.6 安装 Nginx
 
@@ -192,7 +183,7 @@ INFO:     Application startup complete.
 
 ### 3.5 执行数据库迁移
 
-执行 Alembic 迁移以添加全文搜索索引：
+执行 Alembic 迁移以添加模糊搜索索引：
 
 ```bash
 cd /home/ubuntu/biztoolbox/backend
@@ -205,11 +196,7 @@ alembic current
 alembic upgrade head
 ```
 
-迁移会自动：
-- 创建 `search_vector` 列
-- 创建 GIN 索引
-- 创建自动更新触发器
-- 为现有数据生成全文搜索向量
+迁移会自动为 `branch_name` 和 `bank_name` 字段创建 GIN 索引，加速模糊搜索。
 
 ### 3.6 构建前端
 
