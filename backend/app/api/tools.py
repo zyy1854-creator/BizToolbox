@@ -55,7 +55,8 @@ async def save_upload_chunked(upload_file: UploadFile, dest_path: str, max_size:
                     break
                 total_size += len(chunk)
                 if total_size > max_size:
-                    raise HTTPException(status_code=400, detail=f"文件大小超过限制 ({settings.max_upload_size_mb}MB)")
+                    limit_mb = max_size // (1024 * 1024)
+                    raise HTTPException(status_code=400, detail=f"文件大小超过限制 ({limit_mb}MB)")
                 f.write(chunk)
     except HTTPException:
         if os.path.exists(dest_path):

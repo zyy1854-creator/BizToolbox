@@ -88,7 +88,7 @@ const form = ref({ username: '', password: '', email: '', is_admin: false })
 onMounted(async () => {
   try {
     const { data } = await usersAPI.getList()
-    list.value = data
+    list.value = data.items || []
   } catch (e) {
     ElMessage.error(e.response?.data?.detail || '加载失败')
   }

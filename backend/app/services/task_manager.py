@@ -165,23 +165,24 @@ class TaskManager:
     def cleanup_old_tasks(self, max_age_hours: int = 24):
         now = datetime.now()
         to_remove = []
-        for task_id, task in self._tasks.items():
-            if task.completed_at:
-                age = (now - task.completed_at).total_seconds() / 3600
-                if age > max_age_hours:
-                    to_remove.append(task_id)
-        for task_id in to_remove:
-            task = self._tasks.pop(task_id, None)
-            if task:
-                try:
-                    if os.path.exists(task.input_path):
-                        os.remove(task.input_path)
-                    if os.path.exists(task.output_path):
-                        os.remove(task.output_path)
-                except Exception:
-                    pass
-        if to_remove:
-            self._save_tasks()
+        with self._lock:
+            for task_id, task in self._tasks.items():
+                if task.completed_at:
+                    age = (now - task.completed_at).total_seconds() / 3600
+                    if age > max_age_hours:
+                        to_remove.append(task_id)
+            for task_id in to_remove:
+                task = self._tasks.pop(task_id, None)
+                if task:
+                    try:
+                        if os.path.exists(task.input_path):
+                            os.remove(task.input_path)
+                        if os.path.exists(task.output_path):
+                            os.remove(task.output_path)
+                    except Exception:
+                        pass
+            if to_remove:
+                self._save_tasks()
 
     def _load_tasks(self):
         """从文件加载未完成任务"""

@@ -228,7 +228,8 @@ async def health_check():
         health["database"] = "connected"
     except Exception as e:
         health["status"] = "degraded"
-        health["database"] = f"error: {str(e)[:50]}"
+        health["database"] = "disconnected"
+        logger.error(f"数据库健康检查失败: {e}")
 
     # 检查磁盘空间
     try:
@@ -247,7 +248,8 @@ async def health_check():
         else:
             health["disk"] = "upload_dir not found"
     except Exception as e:
-        health["disk"] = f"error: {str(e)[:50]}"
+        health["disk"] = "error"
+        logger.error(f"磁盘健康检查失败: {e}")
 
     return health
 

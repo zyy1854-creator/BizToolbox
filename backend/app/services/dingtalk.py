@@ -1,3 +1,4 @@
+import asyncio
 import httpx
 import secrets
 import logging
@@ -18,25 +19,30 @@ STATE_EXPIRE_MINUTES = 10
 
 # 共享的 HTTP 客户端（连接池复用）
 _http_client: httpx.AsyncClient | None = None
+_client_lock = asyncio.Lock()
 
 
 async def get_http_client() -> httpx.AsyncClient:
-    """获取共享的 HTTP 客户端"""
+    """获取共享的 HTTP 客户端（线程安全）"""
     global _http_client
     if _http_client is None or _http_client.is_closed:
-        _http_client = httpx.AsyncClient(
-            timeout=httpx.Timeout(30.0, connect=10.0),
-            limits=httpx.Limits(max_connections=10, max_keepalive_connections=5)
-        )
+        async with _client_lock:
+            # 双重检查，防止竞争条件
+            if _http_client is None or _http_client.is_closed:
+                _http_client = httpx.AsyncClient(
+                    timeout=httpx.Timeout(30.0, connect=10.0),
+                    limits=httpx.Limits(max_connections=10, max_keepalive_connections=5)
+                )
     return _http_client
 
 
 async def close_http_client():
-    """关闭 HTTP 客户端"""
+    """关闭 HTTP 客户端（线程安全）"""
     global _http_client
-    if _http_client:
-        await _http_client.aclose()
-        _http_client = None
+    async with _client_lock:
+        if _http_client is not None:
+            await _http_client.aclose()
+            _http_client = None
 
 
 def get_auth_url() -> tuple[str, str]:

@@ -48,7 +48,12 @@
       "Bash(grep -E \"\\\\.env$|\\\\.env\\\\.production$|\\\\.pem$|.*key.*\\\\.json$|credentials.*\")",
       "Bash(git log *)",
       "Bash(rm -rf .git)",
-      "Bash(git branch *)"
+      "Bash(git branch *)",
+      "Bash(grep -E \"\\\\.env$|\\\\.pem$|\\\\.key$|credentials\")",
+      "Bash(gh pr *)",
+      "Bash(python -m py_compile app/services/download_service.py app/utils/dependencies.py app/api/tools.py app/api/shared_tools.py app/main.py app/models/user.py)",
+      "Bash(python -c \"from app.models.user import User; print\\('Models loaded successfully'\\)\")",
+      "Bash(git diff *)"
     ]
   }
 }
