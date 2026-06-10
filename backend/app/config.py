@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     secret_key: str = ""
     frontend_url: str = "http://localhost:5173"
     jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = 120
+    jwt_expire_minutes: int = 60
     dingtalk_app_key: str = ""
     dingtalk_app_secret: str = ""
     dingtalk_redirect_uri: str = ""
