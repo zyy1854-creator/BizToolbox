@@ -1,12 +1,12 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
 
 
 class SharedToolCreate(BaseModel):
-    name: str
-    description: str | None = None
-    category: str
-    os_type: str | None = None
+    name: str = Field(..., max_length=100)
+    description: str | None = Field(None, max_length=500)
+    category: str = Field(..., max_length=50)
+    os_type: str | None = Field(None, max_length=20)
 
 
 class SharedToolOut(BaseModel):
@@ -32,4 +32,4 @@ class SharedToolApprove(BaseModel):
 
 
 class SharedToolReject(BaseModel):
-    reason: str
+    reason: str = Field(..., max_length=200)

@@ -74,8 +74,12 @@ async def get_download_token(
     if version is None:
         raise HTTPException(status_code=404, detail=f"该软件没有 {platform} 版本")
 
-    # 外部链接，直接返回 URL
+    # 外部链接，直接返回 URL（验证 URL 格式）
     if version.link_type == "external" and version.download_url:
+        from urllib.parse import urlparse
+        parsed = urlparse(version.download_url)
+        if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+            raise HTTPException(status_code=400, detail="无效的外部链接")
         return {"download_url": version.download_url, "external": True}
 
     # 本地文件

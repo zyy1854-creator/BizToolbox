@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
 from typing import Literal
 
@@ -23,44 +23,44 @@ class SoftwareComplianceOut(BaseModel):
 
 
 class SoftwareComplianceCreate(BaseModel):
-    name: str
-    version: str | None = None
-    publisher: str | None = None
+    name: str = Field(..., max_length=100)
+    version: str | None = Field(None, max_length=50)
+    publisher: str | None = Field(None, max_length=100)
     is_open_source: bool = False
-    country: str | None = None
-    usage: str | None = None
-    usage_type: str | None = None
-    category: str | None = None
-    alternatives: str | None = None
-    remarks: str | None = None
+    country: str | None = Field(None, max_length=50)
+    usage: str | None = Field(None, max_length=500)
+    usage_type: str | None = Field(None, max_length=50)
+    category: str | None = Field(None, max_length=50)
+    alternatives: str | None = Field(None, max_length=200)
+    remarks: str | None = Field(None, max_length=500)
 
 
 class SoftwareComplianceUpdate(BaseModel):
-    name: str | None = None
-    version: str | None = None
-    publisher: str | None = None
+    name: str | None = Field(None, max_length=100)
+    version: str | None = Field(None, max_length=50)
+    publisher: str | None = Field(None, max_length=100)
     is_open_source: bool | None = None
-    country: str | None = None
-    usage: str | None = None
-    usage_type: str | None = None
-    category: str | None = None
-    alternatives: str | None = None
-    remarks: str | None = None
+    country: str | None = Field(None, max_length=50)
+    usage: str | None = Field(None, max_length=500)
+    usage_type: str | None = Field(None, max_length=50)
+    category: str | None = Field(None, max_length=50)
+    alternatives: str | None = Field(None, max_length=200)
+    remarks: str | None = Field(None, max_length=500)
 
 
 # ===== 软件合规申请 =====
 class ApplicationCreate(BaseModel):
-    software_name: str
-    version: str | None = None
-    publisher: str | None = None
+    software_name: str = Field(..., max_length=100)
+    version: str | None = Field(None, max_length=50)
+    publisher: str | None = Field(None, max_length=100)
     is_open_source: bool = False
-    country: str | None = None
-    usage: str | None = None
-    usage_type: str | None = None
-    category: str | None = None
-    alternatives: str | None = None
-    remarks: str | None = None
-    reason: str | None = None
+    country: str | None = Field(None, max_length=50)
+    usage: str | None = Field(None, max_length=500)
+    usage_type: str | None = Field(None, max_length=50)
+    category: str | None = Field(None, max_length=50)
+    alternatives: str | None = Field(None, max_length=200)
+    remarks: str | None = Field(None, max_length=500)
+    reason: str | None = Field(None, max_length=500)
 
 
 class ApplicationOut(BaseModel):

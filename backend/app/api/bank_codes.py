@@ -265,6 +265,9 @@ async def delete_bank_code(
     return {"message": "已删除"}
 
 
+MAX_BATCH_DELETE = 100
+
+
 @router.post("/batch-delete")
 async def batch_delete_bank_codes(
     ids: list[int],
@@ -274,6 +277,8 @@ async def batch_delete_bank_codes(
     """批量删除联行号"""
     if not ids:
         raise HTTPException(status_code=400, detail="请选择要删除的记录")
+    if len(ids) > MAX_BATCH_DELETE:
+        raise HTTPException(status_code=400, detail=f"一次最多删除 {MAX_BATCH_DELETE} 条记录")
 
     stmt = delete(BankCode).where(BankCode.id.in_(ids))
     result = await db.execute(stmt)
