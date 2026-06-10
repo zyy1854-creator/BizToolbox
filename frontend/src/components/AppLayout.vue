@@ -2,7 +2,7 @@
   <el-container class="app-container">
     <el-header class="app-header">
       <div class="header-left">
-        <h2 class="app-title" @click="$router.push('/')">BizToolbox</h2>
+        <h2 class="app-title" @click="$router.push('/')">{{ appName }}</h2>
         <el-menu
           mode="horizontal"
           :default-active="activeMenu"
@@ -42,11 +42,15 @@
 import { computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { useAppConfigStore } from '../stores/appConfig'
 import ThemeToggle from './ThemeToggle.vue'
 
 const auth = useAuthStore()
+const appConfig = useAppConfigStore()
 const router = useRouter()
 const route = useRoute()
+
+const appName = computed(() => appConfig.appName)
 
 const activeMenu = computed(() => {
   const path = route.path

@@ -250,3 +250,11 @@ async def health_check():
         health["disk"] = f"error: {str(e)[:50]}"
 
     return health
+
+
+@app.get("/api/config")
+async def get_app_config():
+    """获取前端配置"""
+    return {
+        "app_name": settings.app_name,
+    }

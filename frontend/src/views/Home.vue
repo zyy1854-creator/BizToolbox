@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <div class="home-page">
-      <h2>欢迎使用 BizToolbox</h2>
+      <h2>欢迎使用 {{ appName }}</h2>
       <p class="desc">公司内部工具平台，提供在线工具、软件下载和工具分享</p>
       <el-row :gutter="20" style="margin-top: 30px">
         <el-col :span="8">
@@ -31,7 +31,12 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import AppLayout from '../components/AppLayout.vue'
+import { useAppConfigStore } from '../stores/appConfig'
+
+const appConfig = useAppConfigStore()
+const appName = computed(() => appConfig.appName)
 </script>
 
 <style scoped>

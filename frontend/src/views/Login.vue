@@ -1,7 +1,7 @@
 <template>
   <div class="login-page">
     <div class="login-card">
-      <h1>BizToolbox</h1>
+      <h1>{{ appName }}</h1>
       <p class="subtitle">淘云软件/工具中心</p>
 
       <el-form :model="form" @submit.prevent="handleLogin" label-position="top">
@@ -28,12 +28,15 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { useAppConfigStore } from '../stores/appConfig'
 import { ElMessage } from 'element-plus'
 
 const auth = useAuthStore()
+const appConfig = useAppConfigStore()
+const appName = computed(() => appConfig.appName)
 const router = useRouter()
 const route = useRoute()
 const loading = ref(false)
