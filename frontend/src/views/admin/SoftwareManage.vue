@@ -59,12 +59,13 @@
                   <el-upload
                     :auto-upload="false"
                     :show-file-list="false"
-                    :on-change="(f) => pv.file = f.raw"
+                    :on-change="(f) => handleSoftwareFileChange(f, pv)"
                   >
                     <el-button size="small" type="primary">
                       {{ pv.existingFile ? '更换文件' : '选择文件' }}
                     </el-button>
                   </el-upload>
+                  <span class="el-upload__tip" style="font-size: 12px; color: #909399;">限制 100MB</span>
                   <span v-if="pv.existingFile && !pv.file" class="existing-file-hint">
                     已有: {{ pv.existingFile }}
                   </span>
@@ -145,6 +146,15 @@ async function fetchList() {
   } catch (e) {
     ElMessage.error(e.response?.data?.detail || '加载失败')
   }
+}
+
+function handleSoftwareFileChange(file, pv) {
+  const maxSize = 100 * 1024 * 1024  // 100MB
+  if (file.size > maxSize) {
+    ElMessage.error('文件大小超过限制 (100MB)')
+    return false
+  }
+  pv.file = file.raw
 }
 
 function openCreate() {

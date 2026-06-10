@@ -88,6 +88,12 @@ def create_sse_token(user_id: int, task_id: str, expires_minutes: int = 10) -> s
         token: SSE token
     """
     with _token_lock:
+        # 检查字典大小，超过限制时先清理过期 token
+        if len(_download_tokens) >= MAX_TOKENS:
+            cleanup_expired_tokens()
+            if len(_download_tokens) >= MAX_TOKENS:
+                raise RuntimeError("SSE 服务繁忙，请稍后重试")
+
         token = secrets.token_urlsafe(32)
         _download_tokens[token] = {
             "type": "sse",

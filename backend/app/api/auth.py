@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
+import re
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from collections import defaultdict
@@ -56,6 +57,22 @@ async def check_login_rate_limit(ip: str) -> bool:
 class LoginRequest(BaseModel):
     username: str
     password: str
+
+    @field_validator('username')
+    @classmethod
+    def validate_username(cls, v):
+        if not v or len(v) < 3 or len(v) > 32:
+            raise ValueError('用户名长度需要3-32个字符')
+        if not re.match(r'^[a-zA-Z0-9_]+$', v):
+            raise ValueError('用户名只能包含字母、数字和下划线')
+        return v
+
+    @field_validator('password')
+    @classmethod
+    def validate_password(cls, v):
+        if len(v) > 128:
+            raise ValueError('密码长度不能超过128个字符')
+        return v
 
 
 @router.post("/login")

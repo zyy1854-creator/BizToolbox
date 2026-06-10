@@ -2,6 +2,9 @@
   <div class="converter">
     <el-upload :auto-upload="false" :limit="1" :on-change="handleFileChange" :on-remove="handleRemove" accept=".docx,.doc">
       <el-button size="small" type="primary">选择Word文件</el-button>
+      <template #tip>
+        <div class="el-upload__tip">支持 .doc/.docx 格式，文件大小限制 100MB</div>
+      </template>
     </el-upload>
 
     <div v-if="fileName" style="margin-top: 12px">
@@ -69,6 +72,11 @@ const {
 } = useTaskProgress()
 
 function handleFileChange(f) {
+  const maxSize = 100 * 1024 * 1024  // 100MB
+  if (f.size > maxSize) {
+    ElMessage.error('文件大小超过限制 (100MB)')
+    return false
+  }
   file.value = f.raw
   fileName.value = f.name
   outputName.value = f.name.replace(/\.(docx?|doc)$/i, '')

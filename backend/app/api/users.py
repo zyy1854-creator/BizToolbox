@@ -73,6 +73,12 @@ async def toggle_admin(
         raise HTTPException(status_code=404, detail="用户不存在")
     if user.id == current_user.id:
         raise HTTPException(status_code=400, detail="不能修改自己的管理员状态")
+    # 保护最后一个管理员
+    if body.is_admin is False:
+        result = await db.execute(select(func.count(User.id)).where(User.is_admin == True))
+        admin_count = result.scalar()
+        if admin_count <= 1:
+            raise HTTPException(status_code=400, detail="至少需要保留一位管理员")
     user.is_admin = body.is_admin
     await db.commit()
     await db.refresh(user)

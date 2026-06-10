@@ -31,7 +31,7 @@
               :on-remove="() => file = null"
             >
               <el-button type="primary" size="small">选择文件</el-button>
-              <template #tip><div class="el-upload__tip">支持常见安装包、脚本、文档等格式（.exe .zip .py .sh .bat .js .pdf .docx 等）</div></template>
+              <template #tip><div class="el-upload__tip">支持常见安装包、脚本、文档等格式（.exe .zip .py .sh .bat .js .pdf .docx 等），文件大小限制 100MB</div></template>
             </el-upload>
           </el-form-item>
           <el-form-item>
@@ -64,6 +64,11 @@ onMounted(async () => {
 })
 
 function handleFileChange(uploadFile) {
+  const maxSize = 100 * 1024 * 1024  // 100MB
+  if (uploadFile.size > maxSize) {
+    ElMessage.error('文件大小超过限制 (100MB)')
+    return false
+  }
   file.value = uploadFile.raw
 }
 

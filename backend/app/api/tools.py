@@ -41,17 +41,27 @@ CHUNK_SIZE = 1024 * 1024
 MAX_IMAGE_TOTAL_SIZE = 100 * 1024 * 1024
 
 
-async def save_upload_chunked(upload_file: UploadFile, dest_path: str) -> int:
+async def save_upload_chunked(upload_file: UploadFile, dest_path: str, max_size: int | None = None) -> int:
     """分块保存上传文件，避免大文件占用过多内存"""
+    if max_size is None:
+        max_size = settings.max_upload_size_mb * 1024 * 1024
+
     total_size = 0
-    with open(dest_path, "wb") as f:
-        while True:
-            chunk = await upload_file.read(CHUNK_SIZE)
-            if not chunk:
-                break
-            f.write(chunk)
-            total_size += len(chunk)
-    # 重置文件指针，以便后续可能需要再次读取
+    try:
+        with open(dest_path, "wb") as f:
+            while True:
+                chunk = await upload_file.read(CHUNK_SIZE)
+                if not chunk:
+                    break
+                total_size += len(chunk)
+                if total_size > max_size:
+                    raise HTTPException(status_code=400, detail=f"文件大小超过限制 ({settings.max_upload_size_mb}MB)")
+                f.write(chunk)
+    except HTTPException:
+        if os.path.exists(dest_path):
+            os.remove(dest_path)
+        raise
+
     await upload_file.seek(0)
     return total_size
 
@@ -190,13 +200,15 @@ async def _run_conversion(task_id: str, processor_name: str, input_path: str, ou
         task_manager.update_progress(task_id, 100, "转换完成")
         task_manager.complete_task(task_id, True)
 
-        # 清理输入文件
-        if os.path.exists(input_path):
-            os.remove(input_path)
-        # 清理多文件的输入文件
-        for ip in kwargs.get("input_paths", []):
-            if os.path.exists(ip):
-                os.remove(ip)
+        # 文件清理用独立 try/except，失败只记日志不影响任务状态
+        try:
+            if os.path.exists(input_path):
+                os.remove(input_path)
+            for ip in kwargs.get("input_paths", []):
+                if os.path.exists(ip):
+                    os.remove(ip)
+        except Exception as cleanup_error:
+            logger.warning(f"清理临时文件失败: {cleanup_error}")
 
     except Exception as e:
         logger.error(f"Task {task_id} failed: {str(e)}", exc_info=True)

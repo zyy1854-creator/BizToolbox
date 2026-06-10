@@ -116,6 +116,9 @@
         >
           <el-icon><UploadFilled /></el-icon>
           <div>拖拽文件到此处或点击上传</div>
+          <template #tip>
+            <div class="el-upload__tip">支持 .xlsx/.xls 格式，文件大小限制 100MB</div>
+          </template>
         </el-upload>
 
         <!-- 进度条 -->
@@ -312,6 +315,11 @@ async function handleBatchDelete() {
 }
 
 function handleFileChange(file) {
+  const maxSize = 100 * 1024 * 1024  // 100MB
+  if (file.size > maxSize) {
+    ElMessage.error('文件大小超过限制 (100MB)')
+    return false
+  }
   uploadFile.value = file.raw
 }
 

@@ -11,7 +11,7 @@
     >
       <el-button size="small" type="primary">选择图片文件（最多20张）</el-button>
       <template #tip>
-        <div class="el-upload__tip">支持 jpg/png/bmp/gif/webp，可多选，最多20张</div>
+        <div class="el-upload__tip">支持 jpg/png/bmp/gif/webp，可多选，最多20张，总大小限制 100MB</div>
       </template>
     </el-upload>
 
@@ -93,6 +93,12 @@ const {
 } = useTaskProgress()
 
 function handleFileChange(file, list) {
+  const maxSize = 100 * 1024 * 1024  // 100MB
+  const totalSize = list.reduce((sum, f) => sum + f.size, 0)
+  if (totalSize > maxSize) {
+    ElMessage.error('文件总大小超过限制 (100MB)')
+    return false
+  }
   if (list.length > 20) {
     ElMessage.warning('最多只能选择20张图片')
     fileList.value = list.slice(0, 20)
