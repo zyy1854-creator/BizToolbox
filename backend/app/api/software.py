@@ -13,6 +13,9 @@ from app.schemas.software import SoftwareCreate, SoftwareUpdate, SoftwareOut, So
 from app.utils.dependencies import get_current_user, get_admin_user
 from app.services.storage import save_upload, delete_file
 from app.services.download_service import create_download_token
+from app.config import get_settings
+
+settings = get_settings()
 
 router = APIRouter(prefix="/api/software", tags=["software"])
 
@@ -154,7 +157,7 @@ async def create_software(
 
         if link_type == "internal" and config.has_new_file:
             if file_index < len(files) and files[file_index].filename:
-                file_path = await save_upload(files[file_index], f"software/{software.id}")
+                file_path = await save_upload(files[file_index], f"software/{software.id}", settings.software_max_upload_size_mb)
                 sv.file_path = file_path
                 sv.file_size = os.path.getsize(file_path)
                 file_index += 1
@@ -243,7 +246,7 @@ async def update_software(
                     if file_index < len(files) and files[file_index].filename:
                         if sv.file_path:
                             await delete_file(sv.file_path)
-                        sv.file_path = await save_upload(files[file_index], f"software/{software_id}")
+                        sv.file_path = await save_upload(files[file_index], f"software/{software_id}", settings.software_max_upload_size_mb)
                         sv.file_size = os.path.getsize(sv.file_path)
                         file_index += 1
                 elif link_type == "external":
@@ -266,7 +269,7 @@ async def update_software(
 
                 if link_type == "internal" and config.has_new_file:
                     if file_index < len(files) and files[file_index].filename:
-                        sv.file_path = await save_upload(files[file_index], f"software/{software_id}")
+                        sv.file_path = await save_upload(files[file_index], f"software/{software_id}", settings.software_max_upload_size_mb)
                         sv.file_size = os.path.getsize(sv.file_path)
                         file_index += 1
                 elif link_type == "external":

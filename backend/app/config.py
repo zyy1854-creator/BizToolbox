@@ -14,7 +14,9 @@ class Settings(BaseSettings):
     dingtalk_app_secret: str = ""
     dingtalk_redirect_uri: str = ""
     upload_dir: str = "./uploads"
-    max_upload_size_mb: int = 100
+    max_upload_size_mb: int = 100           # 默认上传限制（在线工具）
+    software_max_upload_size_mb: int = 1024  # 软件管理：1GB
+    shared_tool_max_upload_size_mb: int = 300  # 共享工具：300MB
     allowed_extensions: str = ".exe,.zip,.rar,.7z,.msi,.dmg,.pkg,.deb,.rpm,.py,.sh,.bat,.js,.ts,.json,.xml,.yaml,.yml,.txt,.md,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.log"
     initial_admin_dingtalk_id: str = ""
 

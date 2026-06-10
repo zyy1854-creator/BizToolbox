@@ -53,7 +53,7 @@ async def upload_shared_tool(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    file_path = await save_upload(file, "shared-tools/pending")
+    file_path = await save_upload(file, "shared-tools/pending", settings.shared_tool_max_upload_size_mb)
     file_size = os.path.getsize(file_path)
 
     tool = SharedTool(

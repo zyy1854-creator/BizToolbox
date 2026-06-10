@@ -31,8 +31,11 @@
               :on-remove="() => file = null"
             >
               <el-button type="primary" size="small">选择文件</el-button>
-              <template #tip><div class="el-upload__tip">支持常见安装包、脚本、文档等格式（.exe .zip .py .sh .bat .js .pdf .docx 等），文件大小限制 100MB</div></template>
+              <template #tip><div class="el-upload__tip">支持常见安装包、脚本、文档等格式（.exe .zip .py .sh .bat .js .pdf .docx 等），文件大小限制 300MB</div></template>
             </el-upload>
+          </el-form-item>
+          <el-form-item v-if="uploadProgress > 0 && uploadProgress < 100" label="上传进度">
+            <el-progress :percentage="uploadProgress" :stroke-width="10" />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" size="small" @click="submit" :loading="submitting">提交审核</el-button>
@@ -46,7 +49,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { sharedToolsAPI, categoriesAPI } from '../api'
+import { sharedToolsAPI, categoriesAPI, uploadWithProgress } from '../api'
 import AppLayout from '../components/AppLayout.vue'
 import { ElMessage } from 'element-plus'
 
@@ -54,6 +57,7 @@ const router = useRouter()
 const categories = ref([])
 const file = ref(null)
 const submitting = ref(false)
+const uploadProgress = ref(0)
 const form = ref({ name: '', description: '', category: '', os_type: [] })
 
 onMounted(async () => {
@@ -64,9 +68,9 @@ onMounted(async () => {
 })
 
 function handleFileChange(uploadFile) {
-  const maxSize = 100 * 1024 * 1024  // 100MB
+  const maxSize = 300 * 1024 * 1024  // 300MB
   if (uploadFile.size > maxSize) {
-    ElMessage.error('文件大小超过限制 (100MB)')
+    ElMessage.error('文件大小超过限制 (300MB)')
     return false
   }
   file.value = uploadFile.raw
@@ -78,6 +82,7 @@ async function submit() {
     return
   }
   submitting.value = true
+  uploadProgress.value = 0
   try {
     const fd = new FormData()
     fd.append('name', form.value.name)
@@ -85,13 +90,16 @@ async function submit() {
     fd.append('category', form.value.category)
     fd.append('os_type', form.value.os_type.join(','))
     fd.append('file', file.value)
-    await sharedToolsAPI.upload(fd)
+    await uploadWithProgress('post', '/shared-tools', fd, (p) => {
+      uploadProgress.value = p
+    }, 300000)  // 5分钟超时
     ElMessage.success('上传成功，等待管理员审核')
     router.push('/shared-tools')
   } catch (e) {
     ElMessage.error('上传失败: ' + (e.response?.data?.detail || e.message))
   } finally {
     submitting.value = false
+    uploadProgress.value = 0
   }
 }
 </script>

@@ -66,7 +66,7 @@ def _safe_filename(original: str) -> str:
     return f"{ts}_{uid}_{safe_name}"
 
 
-async def save_upload(file: UploadFile, subdir: str) -> str:
+async def save_upload(file: UploadFile, subdir: str, max_size_mb: int | None = None) -> str:
     ext = os.path.splitext(file.filename or "")[1].lower()
     if ext not in settings.allowed_extensions_list:
         raise HTTPException(status_code=400, detail=f"不允许的文件类型: {ext}")
@@ -77,7 +77,9 @@ async def save_upload(file: UploadFile, subdir: str) -> str:
     filename = _safe_filename(file.filename or "unknown")
     filepath = os.path.join(target_dir, filename)
 
-    max_bytes = settings.max_upload_size_mb * 1024 * 1024
+    # 使用传入的限制或默认限制
+    effective_limit = max_size_mb if max_size_mb is not None else settings.max_upload_size_mb
+    max_bytes = effective_limit * 1024 * 1024
     total_size = 0
 
     async with aiofiles.open(filepath, "wb") as f:
@@ -86,7 +88,7 @@ async def save_upload(file: UploadFile, subdir: str) -> str:
             if total_size > max_bytes:
                 await f.close()
                 os.remove(filepath)
-                raise HTTPException(status_code=400, detail=f"文件大小超过限制 ({settings.max_upload_size_mb}MB)")
+                raise HTTPException(status_code=400, detail=f"文件大小超过限制 ({effective_limit}MB)")
             await f.write(chunk)
 
     if not _validate_magic_bytes(filepath, ext):

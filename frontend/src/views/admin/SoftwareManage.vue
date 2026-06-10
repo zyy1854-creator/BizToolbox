@@ -65,7 +65,7 @@
                       {{ pv.existingFile ? '更换文件' : '选择文件' }}
                     </el-button>
                   </el-upload>
-                  <span class="el-upload__tip" style="font-size: 12px; color: #909399;">限制 100MB</span>
+                  <span class="el-upload__tip" style="font-size: 12px; color: #909399;">限制 1GB</span>
                   <span v-if="pv.existingFile && !pv.file" class="existing-file-hint">
                     已有: {{ pv.existingFile }}
                   </span>
@@ -149,9 +149,9 @@ async function fetchList() {
 }
 
 function handleSoftwareFileChange(file, pv) {
-  const maxSize = 100 * 1024 * 1024  // 100MB
+  const maxSize = 1024 * 1024 * 1024  // 1GB
   if (file.size > maxSize) {
-    ElMessage.error('文件大小超过限制 (100MB)')
+    ElMessage.error('文件大小超过限制 (1GB)')
     return false
   }
   pv.file = file.raw
@@ -260,12 +260,12 @@ async function handleSubmit() {
     if (editingId.value) {
       await uploadWithProgress('put', `/software/${editingId.value}`, fd, (p) => {
         uploadProgress.value = p
-      })
+      }, 600000)  // 10分钟超时
       ElMessage.success('更新成功')
     } else {
       await uploadWithProgress('post', '/software', fd, (p) => {
         uploadProgress.value = p
-      })
+      }, 600000)  // 10分钟超时
       ElMessage.success('创建成功')
     }
     dialogVisible.value = false
