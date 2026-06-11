@@ -1,15 +1,18 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.dialects.postgresql import insert
 from app.database import get_db
 from app.models.user import User
 from app.models.software_compliance import SoftwareCompliance, SoftwareComplianceApplication
 from app.schemas.software_compliance import (
     SoftwareComplianceOut, SoftwareComplianceCreate, SoftwareComplianceUpdate,
-    ApplicationCreate, ApplicationOut, ApplicationReview
+    ApplicationCreate, ApplicationOut, ApplicationReview, ImportResult
 )
 from app.utils.dependencies import get_current_user, get_admin_user
+from app.services.storage import save_upload
 from datetime import datetime, timezone
+import os
 
 router = APIRouter(prefix="/api/software-compliance", tags=["software-compliance"])
 
@@ -86,6 +89,125 @@ async def delete_software_compliance(
     await db.delete(item)
     await db.commit()
     return {"message": "已删除"}
+
+
+@router.post("/import", response_model=ImportResult)
+async def import_software_compliance(
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_admin_user),
+):
+    """批量导入软件合规记录（支持 .xlsx/.xls 文件）"""
+    if not file.filename or not file.filename.endswith(('.xlsx', '.xls')):
+        raise HTTPException(status_code=400, detail="只支持 .xlsx 或 .xls 文件")
+
+    file_path = await save_upload(file, "software-compliance/import")
+
+    try:
+        import openpyxl
+        workbook = openpyxl.load_workbook(file_path, read_only=True)
+        sheet = workbook.active
+
+        success = 0
+        failed = 0
+        errors = []
+        batch_size = 500
+        batch_data = []
+
+        def parse_open_source(value) -> str:
+            """解析是否开源字段"""
+            if value is None:
+                return "unknown"
+            val = str(value).strip().lower()
+            if val in ("是", "yes", "true", "1"):
+                return "yes"
+            elif val in ("否", "no", "false", "0"):
+                return "no"
+            elif val in ("未知", "unknown"):
+                return "unknown"
+            return "unknown"
+
+        for row_num, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+            try:
+                if not row or not row[0]:
+                    continue
+
+                name = str(row[0]).strip() if row[0] else None
+                if not name:
+                    continue
+
+                batch_data.append({
+                    'name': name,
+                    'version': str(row[1]).strip() if row[1] else None,
+                    'publisher': str(row[2]).strip() if row[2] else None,
+                    'is_open_source': parse_open_source(row[3]),
+                    'country': str(row[4]).strip() if row[4] else None,
+                    'usage': str(row[5]).strip() if row[5] else None,
+                    'usage_type': str(row[6]).strip() if row[6] else None,
+                    'category': str(row[7]).strip() if row[7] else None,
+                    'alternatives': str(row[8]).strip() if row[8] else None,
+                    'remarks': str(row[9]).strip() if row[9] else None,
+                })
+
+                if len(batch_data) >= batch_size:
+                    stmt = insert(SoftwareCompliance.__table__).values(batch_data).on_conflict_do_update(
+                        index_elements=['name'],
+                        set_={
+                            'version': insert(SoftwareCompliance.__table__).excluded.version,
+                            'publisher': insert(SoftwareCompliance.__table__).excluded.publisher,
+                            'is_open_source': insert(SoftwareCompliance.__table__).excluded.is_open_source,
+                            'country': insert(SoftwareCompliance.__table__).excluded.country,
+                            'usage': insert(SoftwareCompliance.__table__).excluded.usage,
+                            'usage_type': insert(SoftwareCompliance.__table__).excluded.usage_type,
+                            'category': insert(SoftwareCompliance.__table__).excluded.category,
+                            'alternatives': insert(SoftwareCompliance.__table__).excluded.alternatives,
+                            'remarks': insert(SoftwareCompliance.__table__).excluded.remarks,
+                            'updated_at': datetime.now(timezone.utc),
+                        }
+                    )
+                    await db.execute(stmt)
+                    success += len(batch_data)
+                    batch_data = []
+
+            except Exception as e:
+                failed += 1
+                if len(errors) < 20:
+                    errors.append(f"第{row_num}行: {str(e)}")
+
+        if batch_data:
+            stmt = insert(SoftwareCompliance.__table__).values(batch_data).on_conflict_do_update(
+                index_elements=['name'],
+                set_={
+                    'version': insert(SoftwareCompliance.__table__).excluded.version,
+                    'publisher': insert(SoftwareCompliance.__table__).excluded.publisher,
+                    'is_open_source': insert(SoftwareCompliance.__table__).excluded.is_open_source,
+                    'country': insert(SoftwareCompliance.__table__).excluded.country,
+                    'usage': insert(SoftwareCompliance.__table__).excluded.usage,
+                    'usage_type': insert(SoftwareCompliance.__table__).excluded.usage_type,
+                    'category': insert(SoftwareCompliance.__table__).excluded.category,
+                    'alternatives': insert(SoftwareCompliance.__table__).excluded.alternatives,
+                    'remarks': insert(SoftwareCompliance.__table__).excluded.remarks,
+                    'updated_at': datetime.now(timezone.utc),
+                }
+            )
+            await db.execute(stmt)
+            success += len(batch_data)
+
+        await db.commit()
+
+        return ImportResult(
+            success=success,
+            failed=failed,
+            errors=errors,
+            total=success + failed
+        )
+
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"导入失败: {str(e)}")
+    finally:
+        if os.path.exists(file_path):
+            os.remove(file_path)
 
 
 # ===== 软件合规申请 API =====

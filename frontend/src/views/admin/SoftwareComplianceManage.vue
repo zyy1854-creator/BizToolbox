@@ -3,7 +3,10 @@
     <div class="admin-page">
       <div class="page-header">
         <h2>软件合规管理</h2>
-        <el-button type="primary" size="small" @click="openAddDialog">新增记录</el-button>
+        <div class="header-actions">
+          <el-button type="warning" size="small" @click="showImportDialog = true">批量导入</el-button>
+          <el-button type="primary" size="small" @click="openAddDialog">新增记录</el-button>
+        </div>
       </div>
 
       <el-tabs v-model="activeTab">
@@ -21,8 +24,8 @@
             <el-table-column prop="publisher" label="发行者" min-width="100" />
             <el-table-column label="是否开源" width="80">
               <template #default="{ row }">
-                <el-tag :type="row.is_open_source ? 'success' : 'warning'" size="small">
-                  {{ row.is_open_source ? '开源' : '商业' }}
+                <el-tag :type="openSourceTagMap[row.is_open_source]" size="small">
+                  {{ openSourceTextMap[row.is_open_source] }}
                 </el-tag>
               </template>
             </el-table-column>
@@ -100,7 +103,11 @@
           <el-row>
             <el-col :span="12">
               <el-form-item label="是否开源">
-                <el-switch v-model="form.is_open_source" />
+                <el-select v-model="form.is_open_source" style="width: 100%">
+                  <el-option label="是" value="yes" />
+                  <el-option label="否" value="no" />
+                  <el-option label="未知" value="unknown" />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -145,15 +152,53 @@
           <el-button type="danger" @click="confirmReject" :loading="rejecting">确认拒绝</el-button>
         </template>
       </el-dialog>
+
+      <!-- 导入弹窗 -->
+      <el-dialog v-model="showImportDialog" title="批量导入" width="500px">
+        <el-alert type="info" :closable="false" style="margin-bottom: 16px">
+          <template #default>
+            <p>Excel 文件格式要求：</p>
+            <p>第一行为表头，从第二行开始为数据</p>
+            <p>列顺序：软件名称、版本、发行者、是否开源、厂商国籍、软件用途、使用性质、软件分类、可替代软件、备注</p>
+            <p>是否开源可填：是/否/未知</p>
+          </template>
+        </el-alert>
+        <el-upload
+          drag
+          accept=".xlsx,.xls"
+          :auto-upload="false"
+          :on-change="handleFileChange"
+          :limit="1"
+          :disabled="importing"
+        >
+          <el-icon><UploadFilled /></el-icon>
+          <div>拖拽文件到此处或点击上传</div>
+          <template #tip>
+            <div class="el-upload__tip">支持 .xlsx/.xls 格式</div>
+          </template>
+        </el-upload>
+        <div v-if="importing" style="margin-top: 16px">
+          <el-progress
+            :percentage="importProgress"
+            :indeterminate="importProgress >= 100"
+            :stroke-width="10"
+          />
+        </div>
+        <template #footer>
+          <el-button @click="showImportDialog = false" :disabled="importing">取消</el-button>
+          <el-button type="primary" @click="handleImport" :loading="importing">开始导入</el-button>
+        </template>
+      </el-dialog>
     </div>
   </AppLayout>
 </template>
 
 <script setup>
 import { ref, onMounted, watch } from 'vue'
-import { softwareComplianceAPI } from '../../api'
+import { softwareComplianceAPI, uploadWithProgress } from '../../api'
 import AppLayout from '../../components/AppLayout.vue'
 import { ElMessage } from 'element-plus'
+import { UploadFilled } from '@element-plus/icons-vue'
 
 const activeTab = ref('list')
 const list = ref([])
@@ -164,10 +209,21 @@ const editMode = ref(false)
 const editId = ref(null)
 const saving = ref(false)
 const form = ref({
-  name: '', version: '', publisher: '', is_open_source: false,
+  name: '', version: '', publisher: '', is_open_source: 'unknown',
   country: '', usage: '', usage_type: '', category: '',
   alternatives: '', remarks: ''
 })
+
+const openSourceTagMap = {
+  yes: 'success',
+  no: 'warning',
+  unknown: 'info'
+}
+const openSourceTextMap = {
+  yes: '是',
+  no: '否',
+  unknown: '未知'
+}
 
 const pendingApplications = ref([])
 const loadingPending = ref(false)
@@ -175,6 +231,11 @@ const showRejectDialog = ref(false)
 const rejectReason = ref('')
 const rejecting = ref(false)
 const currentRejectApp = ref(null)
+
+const showImportDialog = ref(false)
+const importing = ref(false)
+const importProgress = ref(0)
+const uploadFile = ref(null)
 
 onMounted(() => {
   fetchList()
@@ -208,7 +269,7 @@ function openAddDialog() {
   editMode.value = false
   editId.value = null
   form.value = {
-    name: '', version: '', publisher: '', is_open_source: false,
+    name: '', version: '', publisher: '', is_open_source: 'unknown',
     country: '', usage: '', usage_type: '', category: '',
     alternatives: '', remarks: ''
   }
@@ -300,11 +361,44 @@ async function confirmReject() {
     rejecting.value = false
   }
 }
+
+function handleFileChange(file) {
+  uploadFile.value = file.raw
+}
+
+async function handleImport() {
+  if (!uploadFile.value) {
+    ElMessage.warning('请选择文件')
+    return
+  }
+  importing.value = true
+  importProgress.value = 0
+  try {
+    const formData = new FormData()
+    formData.append('file', uploadFile.value)
+    const { data } = await uploadWithProgress('post', '/software-compliance/import', formData, (p) => {
+      importProgress.value = p
+    }, 300000)
+    ElMessage.success(`导入完成：成功 ${data.success} 条，失败 ${data.failed} 条`)
+    if (data.errors.length > 0) {
+      console.error('导入错误:', data.errors)
+    }
+    showImportDialog.value = false
+    uploadFile.value = null
+    fetchList()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '导入失败')
+  } finally {
+    importing.value = false
+    importProgress.value = 0
+  }
+}
 </script>
 
 <style scoped>
 .admin-page h2 { margin-bottom: 16px; }
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.header-actions { display: flex; gap: 8px; }
 .expand-content { padding: 12px 20px; background: #f5f7fa; font-size: 13px; }
 .expand-content p { margin: 4px 0; }
 </style>

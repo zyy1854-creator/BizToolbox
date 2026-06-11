@@ -34,8 +34,8 @@
         <el-table-column prop="publisher" label="发行者" min-width="120" />
         <el-table-column label="是否开源" width="90">
           <template #default="{ row }">
-            <el-tag :type="row.is_open_source ? 'success' : 'warning'" size="small">
-              {{ row.is_open_source ? '开源' : '商业' }}
+            <el-tag :type="openSourceTagMap[row.is_open_source]" size="small">
+              {{ openSourceTextMap[row.is_open_source] }}
             </el-tag>
           </template>
         </el-table-column>
@@ -68,7 +68,11 @@
           <el-row>
             <el-col :span="12">
               <el-form-item label="是否开源">
-                <el-switch v-model="applyForm.is_open_source" />
+                <el-select v-model="applyForm.is_open_source" style="width: 100%">
+                  <el-option label="是" value="yes" />
+                  <el-option label="否" value="no" />
+                  <el-option label="未知" value="unknown" />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -116,8 +120,8 @@
           <el-table-column prop="publisher" label="发行者" width="100" />
           <el-table-column label="是否开源" width="80">
             <template #default="{ row }">
-              <el-tag :type="row.is_open_source ? 'success' : 'warning'" size="small">
-                {{ row.is_open_source ? '开源' : '商业' }}
+              <el-tag :type="openSourceTagMap[row.is_open_source]" size="small">
+                {{ openSourceTextMap[row.is_open_source] }}
               </el-tag>
             </template>
           </el-table-column>
@@ -156,7 +160,7 @@ const emptyForm = {
   software_name: '',
   version: '',
   publisher: '',
-  is_open_source: false,
+  is_open_source: 'unknown',
   country: '',
   usage: '',
   usage_type: '',
@@ -166,6 +170,17 @@ const emptyForm = {
   reason: ''
 }
 const applyForm = ref({ ...emptyForm })
+
+const openSourceTagMap = {
+  yes: 'success',
+  no: 'warning',
+  unknown: 'info'
+}
+const openSourceTextMap = {
+  yes: '是',
+  no: '否',
+  unknown: '未知'
+}
 
 const statusMap = {
   pending: 'warning',

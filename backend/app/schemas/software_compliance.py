@@ -3,13 +3,16 @@ from datetime import datetime
 from typing import Literal
 
 
+OpenSourceType = Literal["yes", "no", "unknown"]
+
+
 # ===== 软件合规清单 =====
 class SoftwareComplianceOut(BaseModel):
     id: int
     name: str
     version: str | None
     publisher: str | None
-    is_open_source: bool
+    is_open_source: OpenSourceType
     country: str | None
     usage: str | None
     usage_type: str | None
@@ -26,7 +29,7 @@ class SoftwareComplianceCreate(BaseModel):
     name: str = Field(..., max_length=100)
     version: str | None = Field(None, max_length=50)
     publisher: str | None = Field(None, max_length=100)
-    is_open_source: bool = False
+    is_open_source: OpenSourceType = "unknown"
     country: str | None = Field(None, max_length=50)
     usage: str | None = Field(None, max_length=500)
     usage_type: str | None = Field(None, max_length=50)
@@ -39,7 +42,7 @@ class SoftwareComplianceUpdate(BaseModel):
     name: str | None = Field(None, max_length=100)
     version: str | None = Field(None, max_length=50)
     publisher: str | None = Field(None, max_length=100)
-    is_open_source: bool | None = None
+    is_open_source: OpenSourceType | None = None
     country: str | None = Field(None, max_length=50)
     usage: str | None = Field(None, max_length=500)
     usage_type: str | None = Field(None, max_length=50)
@@ -53,7 +56,7 @@ class ApplicationCreate(BaseModel):
     software_name: str = Field(..., max_length=100)
     version: str | None = Field(None, max_length=50)
     publisher: str | None = Field(None, max_length=100)
-    is_open_source: bool = False
+    is_open_source: OpenSourceType = "unknown"
     country: str | None = Field(None, max_length=50)
     usage: str | None = Field(None, max_length=500)
     usage_type: str | None = Field(None, max_length=50)
@@ -69,7 +72,7 @@ class ApplicationOut(BaseModel):
     software_name: str
     version: str | None
     publisher: str | None
-    is_open_source: bool
+    is_open_source: OpenSourceType
     country: str | None
     usage: str | None
     usage_type: str | None
@@ -88,3 +91,11 @@ class ApplicationOut(BaseModel):
 class ApplicationReview(BaseModel):
     status: Literal["approved", "rejected"]
     review_comment: str | None = None
+
+
+# ===== 导入结果 =====
+class ImportResult(BaseModel):
+    success: int
+    failed: int
+    errors: list[str]
+    total: int

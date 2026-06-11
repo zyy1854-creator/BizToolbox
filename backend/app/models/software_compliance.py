@@ -1,4 +1,4 @@
-from sqlalchemy import String, Text, DateTime, ForeignKey, Boolean
+from sqlalchemy import String, Text, DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime, timezone
 from app.database import Base
@@ -12,7 +12,7 @@ class SoftwareCompliance(Base):
     name: Mapped[str] = mapped_column(String(200))  # 软件名称
     version: Mapped[str | None] = mapped_column(String(100), nullable=True)  # 版本
     publisher: Mapped[str | None] = mapped_column(String(200), nullable=True)  # 发行者
-    is_open_source: Mapped[bool] = mapped_column(Boolean, default=False)  # 是否开源
+    is_open_source: Mapped[str] = mapped_column(String(10), default="unknown")  # 是否开源: yes/no/unknown
     country: Mapped[str | None] = mapped_column(String(50), nullable=True)  # 厂商国籍
     usage: Mapped[str | None] = mapped_column(Text, nullable=True)  # 软件用途
     usage_type: Mapped[str | None] = mapped_column(String(50), nullable=True)  # 软件使用性质
@@ -36,7 +36,7 @@ class SoftwareComplianceApplication(Base):
     software_name: Mapped[str] = mapped_column(String(200))
     version: Mapped[str | None] = mapped_column(String(100), nullable=True)
     publisher: Mapped[str | None] = mapped_column(String(200), nullable=True)  # 发行者
-    is_open_source: Mapped[bool] = mapped_column(Boolean, default=False)  # 是否开源
+    is_open_source: Mapped[str] = mapped_column(String(10), default="unknown")  # 是否开源: yes/no/unknown
     country: Mapped[str | None] = mapped_column(String(50), nullable=True)  # 厂商国籍
     usage: Mapped[str | None] = mapped_column(Text, nullable=True)  # 软件用途
     usage_type: Mapped[str | None] = mapped_column(String(50), nullable=True)  # 软件使用性质
