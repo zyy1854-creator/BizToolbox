@@ -10,7 +10,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = '003_software_compliance_open_source'
-down_revision: Union[str, None] = '002_add_fulltext_search'
+down_revision: Union[str, None] = 'a0c30591ddb3'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
