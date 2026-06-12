@@ -1,7 +1,7 @@
 """software compliance is_open_source to enum
 
-Revision ID: 003_software_compliance_open_source
-Revises: 002_add_fulltext_search
+Revision ID: 003_open_source_enum
+Revises: a0c30591ddb3
 Create Date: 2026-06-12
 
 """
@@ -9,7 +9,7 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
-revision: str = '003_software_compliance_open_source'
+revision: str = '003_open_source_enum'
 down_revision: Union[str, None] = 'a0c30591ddb3'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
