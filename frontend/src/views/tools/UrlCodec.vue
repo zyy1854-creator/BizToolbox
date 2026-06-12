@@ -12,10 +12,15 @@
 
 <script setup>
 import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
 
 const mode = ref('encode')
 const input = ref('')
 const output = ref('')
 
-function convert() { output.value = mode.value === 'encode' ? encodeURIComponent(input.value) : decodeURIComponent(input.value) }
+function convert() {
+  try {
+    output.value = mode.value === 'encode' ? encodeURIComponent(input.value) : decodeURIComponent(input.value)
+  } catch { ElMessage.error('编码/解码失败，请检查输入内容') }
+}
 </script>

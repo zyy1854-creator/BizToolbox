@@ -136,7 +136,7 @@ onMounted(async () => {
   try {
     const { data } = await categoriesAPI.getList('software')
     categories.value = data.map((c) => c.name)
-  } catch {}
+  } catch (e) { console.warn('分类加载失败', e) }
 })
 
 async function fetchList() {
@@ -279,9 +279,13 @@ async function handleSubmit() {
 }
 
 async function handleDelete(id) {
-  await softwareAPI.delete(id)
-  ElMessage.success('已删除')
-  await fetchList()
+  try {
+    await softwareAPI.delete(id)
+    ElMessage.success('已删除')
+    await fetchList()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '删除失败')
+  }
 }
 </script>
 

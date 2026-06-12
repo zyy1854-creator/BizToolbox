@@ -66,6 +66,6 @@ class UserCreate(BaseModel):
     @field_validator('email')
     @classmethod
     def validate_email(cls, v):
-        if v and not re.match(r'^[\w.-]+@[\w.-]+\.\w+$', v):
+        if v and not re.match(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$', v):
             raise ValueError('邮箱格式无效')
         return v

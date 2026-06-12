@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings
+from pydantic import model_validator
 from functools import lru_cache
 
 
@@ -45,6 +46,14 @@ class Settings(BaseSettings):
     # 日志和监控配置
     log_level: str = "INFO"               # 日志级别
     sentry_dsn: str = ""                  # Sentry DSN（可选，用于错误监控）
+
+    @model_validator(mode='after')
+    def validate_critical_config(self):
+        if not self.secret_key or len(self.secret_key) < 32:
+            raise ValueError('secret_key 必须设置且至少 32 个字符')
+        if not self.database_url:
+            raise ValueError('database_url 必须设置')
+        return self
 
     @property
     def allowed_extensions_list(self) -> list[str]:

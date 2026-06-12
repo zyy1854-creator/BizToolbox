@@ -80,6 +80,7 @@ import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { toolsAPI } from '../../api'
 import { useTaskProgress } from '../../utils/taskProgress'
+import { formatSize } from '../../utils/format'
 
 const quality = ref('medium')
 const removeMetadata = ref(true)
@@ -114,16 +115,6 @@ const qualityDesc = computed(() => {
 const canSubmit = computed(() => {
   return fileList.value.length > 0
 })
-
-function formatSize(size) {
-  for (const unit of ['B', 'KB', 'MB', 'GB']) {
-    if (size < 1024) {
-      return `${size.toFixed(1)} ${unit}`
-    }
-    size /= 1024
-  }
-  return `${size.toFixed(1)} TB`
-}
 
 function handleFileChange(file, list) {
   const maxSize = 100 * 1024 * 1024

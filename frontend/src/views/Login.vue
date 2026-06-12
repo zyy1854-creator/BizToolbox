@@ -47,8 +47,8 @@ const form = reactive({
   password: '',
 })
 
-// 获取 redirect 参数
-const redirectPath = route.query.redirect || '/'
+// 获取 redirect 参数，仅允许相对路径防止开放重定向
+const redirectPath = (route.query.redirect && String(route.query.redirect).startsWith('/')) ? route.query.redirect : '/'
 
 async function handleLogin() {
   if (!form.username || !form.password) {

@@ -92,6 +92,7 @@ import { sharedToolsAPI, fetchWithToken } from '../api'
 import AppLayout from '../components/AppLayout.vue'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
+import { formatSize } from '../utils/format'
 
 const auth = useAuthStore()
 const activeTab = ref('market')
@@ -192,15 +193,6 @@ async function handleDeleteFromMarket(id) {
   } catch (e) {
     ElMessage.error(e.response?.data?.detail || '删除失败')
   }
-}
-
-function formatSize(bytes) {
-  if (!bytes) return '-'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let i = 0
-  let size = bytes
-  while (size >= 1024 && i < units.length - 1) { size /= 1024; i++ }
-  return `${size.toFixed(1)} ${units[i]}`
 }
 </script>
 

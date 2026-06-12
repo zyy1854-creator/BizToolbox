@@ -20,8 +20,13 @@ const output = ref('')
 
 function convert() {
   try {
-    if (mode.value === 'encode') { output.value = btoa(unescape(encodeURIComponent(input.value))) }
-    else { output.value = decodeURIComponent(escape(atob(input.value))) }
+    if (mode.value === 'encode') {
+      const bytes = new TextEncoder().encode(input.value)
+      output.value = btoa(String.fromCharCode(...bytes))
+    } else {
+      const bytes = Uint8Array.from(atob(input.value), c => c.charCodeAt(0))
+      output.value = new TextDecoder().decode(bytes)
+    }
   } catch { ElMessage.error('输入内容无效') }
 }
 </script>

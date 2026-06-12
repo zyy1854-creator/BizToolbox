@@ -64,7 +64,7 @@ onMounted(async () => {
   try {
     const { data } = await categoriesAPI.getList('shared_tool')
     categories.value = data.map((c) => c.name)
-  } catch {}
+  } catch (e) { console.warn('分类加载失败', e) }
 })
 
 function handleFileChange(uploadFile) {

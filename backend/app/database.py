@@ -30,6 +30,7 @@ async def get_db() -> AsyncSession:
         try:
             yield session
         finally:
+            await session.rollback()
             await session.close()
 
 

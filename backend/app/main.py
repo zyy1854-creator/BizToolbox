@@ -108,13 +108,6 @@ async def periodic_cleanup():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 启动时
-    if not settings.secret_key:
-        raise RuntimeError("SECRET_KEY 未配置，请在 .env 文件中设置")
-    if len(settings.secret_key) < 32:
-        raise RuntimeError("SECRET_KEY 长度不足，至少需要 32 个字符")
-    if not settings.database_url:
-        raise RuntimeError("DATABASE_URL 未配置，请在 .env 文件中设置")
-
     await init_db()
     ensure_upload_dirs()
     await create_admin_user()
@@ -153,7 +146,7 @@ async def add_security_headers(request, call_next):
     # 添加 CSP 响应头
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+        "script-src 'self' 'unsafe-inline'; "
         "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: https:; "
         "font-src 'self' data:;"

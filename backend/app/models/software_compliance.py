@@ -9,7 +9,7 @@ class SoftwareCompliance(Base):
     __tablename__ = "software_compliance"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(200))  # 软件名称
+    name: Mapped[str] = mapped_column(String(200), unique=True)  # 软件名称
     version: Mapped[str | None] = mapped_column(String(100), nullable=True)  # 版本
     publisher: Mapped[str | None] = mapped_column(String(200), nullable=True)  # 发行者
     is_open_source: Mapped[str] = mapped_column(String(10), default="unknown")  # 是否开源: yes/no/unknown

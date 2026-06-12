@@ -139,9 +139,13 @@ class PdfToWordProcessor(FileProcessor):
                         ocr_run.italic = True
 
                         for line in result:
-                            if len(line) >= 2:
-                                text_content = line[1][0] if isinstance(line[1], (list, tuple)) else str(line[1])
-                                if text_content.strip():
+                            if not isinstance(line, (list, tuple)) or len(line) < 2:
+                                continue
+                            if isinstance(line[1], (list, tuple)) and len(line[1]) >= 1:
+                                text_content = str(line[1][0])
+                            else:
+                                text_content = str(line[1])
+                            if text_content.strip():
                                     para = doc.add_paragraph()
                                     run = para.add_run(text_content.strip())
                                     run.font.name = '宋体'

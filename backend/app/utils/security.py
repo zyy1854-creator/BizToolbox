@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+import os
+import re
 import logging
 from jose import jwt, JWTError
 import bcrypt
@@ -32,3 +34,15 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return bcrypt.checkpw(plain_password.encode('utf-8'), hashed_password.encode('utf-8'))
+
+
+def sanitize_filename(filename: str, max_length: int = 100) -> str:
+    """安全地清理文件名，防止路径遍历攻击"""
+    if not filename:
+        return "unknown"
+    safe = os.path.basename(filename)
+    safe = re.sub(r'[^\w\-\.一-龥]', '_', safe)
+    if len(safe) > max_length:
+        name, ext = os.path.splitext(safe)
+        safe = name[:max_length - 5] + ext
+    return safe or "unknown"

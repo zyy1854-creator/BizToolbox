@@ -85,9 +85,19 @@ function test() {
   try {
     const match = regex.value.match(/^\/(.+)\/([gimsu]*)$/)
     if (!match) { error.value = '格式错误，请使用 /pattern/flags 格式'; return }
+    // 限制测试文本长度，防止 ReDoS
+    const MAX_TEXT_LENGTH = 50000
+    const testText = text.value.length > MAX_TEXT_LENGTH ? text.value.slice(0, MAX_TEXT_LENGTH) : text.value
+    const start = performance.now()
     const re = new RegExp(match[1], match[2])
-    const found = text.value.match(re)
+    const found = testText.match(re)
+    const elapsed = performance.now() - start
+    if (elapsed > 2000) {
+      error.value = '正则执行超时，可能存在灾难性回溯，请简化正则表达式'
+      return
+    }
     if (found) results.value = match[2]?.includes('g') ? [...found] : [found[0]]
+    if (text.value.length > MAX_TEXT_LENGTH) error.value = `测试文本已截断至 ${MAX_TEXT_LENGTH} 字符`
   } catch (e) { error.value = '正则语法错误: ' + e.message }
 }
 

@@ -94,23 +94,30 @@ function generate() {
 
   const allChars = charPools.join('')
 
+  // 安全随机索引（使用密码学安全的随机数）
+  function secureRandomIndex(max) {
+    const array = new Uint32Array(1)
+    crypto.getRandomValues(array)
+    return array[0] % max
+  }
+
   // 确保每种选中的字符类型至少出现一次
   const resultChars = []
   for (const pool of charPools) {
-    const randomIndex = Math.floor(Math.random() * pool.length)
+    const randomIndex = secureRandomIndex(pool.length)
     resultChars.push(pool[randomIndex])
   }
 
   // 填充剩余位置
   const remaining = actualLength - resultChars.length
   for (let i = 0; i < remaining; i++) {
-    const randomIndex = Math.floor(Math.random() * allChars.length)
+    const randomIndex = secureRandomIndex(allChars.length)
     resultChars.push(allChars[randomIndex])
   }
 
-  // 打乱顺序
+  // 打乱顺序（Fisher-Yates 洗牌，使用安全随机数）
   for (let i = resultChars.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = secureRandomIndex(i + 1)
     ;[resultChars[i], resultChars[j]] = [resultChars[j], resultChars[i]]
   }
 

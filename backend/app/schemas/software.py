@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
 
 
@@ -53,23 +53,23 @@ class SoftwareVersionOut(BaseModel):
 
 
 class SoftwareCreate(BaseModel):
-    name: str
-    version: str | None = None
-    description: str | None = None
-    category: str
-    os_type: str | None = None
-    link_type: str
-    download_url: str | None = None
+    name: str = Field(..., max_length=100)
+    version: str | None = Field(None, max_length=50)
+    description: str | None = Field(None, max_length=500)
+    category: str = Field(..., max_length=50)
+    os_type: str | None = Field(None, max_length=50)
+    link_type: str = Field(..., pattern=r'^(internal|external)$')
+    download_url: str | None = Field(None, max_length=500)
 
 
 class SoftwareUpdate(BaseModel):
-    name: str | None = None
-    version: str | None = None
-    description: str | None = None
-    category: str | None = None
-    os_type: str | None = None
-    link_type: str | None = None
-    download_url: str | None = None
+    name: str | None = Field(None, max_length=100)
+    version: str | None = Field(None, max_length=50)
+    description: str | None = Field(None, max_length=500)
+    category: str | None = Field(None, max_length=50)
+    os_type: str | None = Field(None, max_length=50)
+    link_type: str | None = Field(None, pattern=r'^(internal|external)$')
+    download_url: str | None = Field(None, max_length=500)
 
 
 class SoftwareOut(BaseModel):

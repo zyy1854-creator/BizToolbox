@@ -5,7 +5,7 @@ import json
 import time
 import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse, StreamingResponse, Response
 from sqlalchemy import select
@@ -15,6 +15,7 @@ from app.database import async_session, get_db
 from app.models.user import User
 from app.models.ocr_usage import OCRUsage
 from app.utils.dependencies import get_current_user
+from app.utils.security import sanitize_filename
 from app.processors.pdf_to_word import PdfToWordProcessor
 from app.processors.word_to_pdf import WordToPdfProcessor
 from app.processors.image_to_pdf import ImageToPdfProcessor
@@ -34,6 +35,9 @@ logger = logging.getLogger(__name__)
 
 settings = get_settings()
 router = APIRouter(prefix="/api/tools", tags=["tools"])
+
+# 后台任务引用集合，防止 GC 回收
+_background_tasks: set = set()
 
 # 分块大小：1MB
 CHUNK_SIZE = 1024 * 1024
@@ -67,25 +71,6 @@ async def save_upload_chunked(upload_file: UploadFile, dest_path: str, max_size:
     return total_size
 
 
-def sanitize_filename(filename: str) -> str:
-    """安全地清理文件名，防止路径遍历攻击"""
-    if not filename:
-        return "unknown"
-
-    # 获取基本文件名（去除路径）
-    safe = os.path.basename(filename)
-
-    # 移除危险字符，保留中文、字母、数字、下划线、连字符、点
-    safe = re.sub(r'[^\w\-\.一-龥]', '_', safe)
-
-    # 限制长度
-    if len(safe) > 100:
-        name, ext = os.path.splitext(safe)
-        safe = name[:95] + ext
-
-    return safe or "unknown"
-
-
 PROCESSORS = {
     "pdf-to-word": PdfToWordProcessor(),
     "word-to-pdf": WordToPdfProcessor(),
@@ -113,7 +98,7 @@ OUTPUT_EXT = {
 
 async def get_ocr_quota() -> dict[str, int]:
     """获取云端 OCR 剩余额度"""
-    current_month = datetime.now().strftime("%Y-%m")
+    current_month = datetime.now(timezone.utc).strftime("%Y-%m")
     available_providers = get_available_providers()
 
     quota = {}
@@ -136,7 +121,7 @@ async def record_ocr_usage(provider: str, count: int = 1):
     from sqlalchemy import insert, update
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-    current_month = datetime.now().strftime("%Y-%m")
+    current_month = datetime.now(timezone.utc).strftime("%Y-%m")
     async with async_session() as session:
         # 使用 upsert 实现原子更新
         stmt = pg_insert(OCRUsage).values(
@@ -147,7 +132,7 @@ async def record_ocr_usage(provider: str, count: int = 1):
             constraint="uq_ocr_usage_provider_month",
             set_={
                 "count": OCRUsage.count + count,
-                "updated_at": datetime.now()
+                "updated_at": datetime.now(timezone.utc)
             }
         )
         await session.execute(stmt)
@@ -214,12 +199,15 @@ async def _run_conversion(task_id: str, processor_name: str, input_path: str, ou
     except Exception as e:
         logger.error(f"Task {task_id} failed: {str(e)}", exc_info=True)
         task_manager.complete_task(task_id, False, str(e))
-        # 清理输入文件
-        if os.path.exists(input_path):
-            os.remove(input_path)
-        for ip in kwargs.get("input_paths", []):
-            if os.path.exists(ip):
-                os.remove(ip)
+        # 清理输入文件（用 try/except 保护，避免覆盖原始异常）
+        try:
+            if os.path.exists(input_path):
+                os.remove(input_path)
+            for ip in kwargs.get("input_paths", []):
+                if os.path.exists(ip):
+                    os.remove(ip)
+        except Exception as cleanup_error:
+            logger.warning(f"清理临时文件失败: {cleanup_error}")
         # 清理可能已部分写入的输出文件
         if output_path and os.path.exists(output_path):
             try:
@@ -560,8 +548,10 @@ async def create_conversion_task(
     # 创建 SSE token（避免 JWT 通过 URL 传递）
     sse_token = create_sse_token(current_user.id, task.id)
 
-    # 启动后台任务
-    asyncio.create_task(_run_conversion(task.id, type, input_path, output_path, **kwargs))
+    # 启动后台任务（保存引用防止 GC 回收）
+    bg_task = asyncio.create_task(_run_conversion(task.id, type, input_path, output_path, **kwargs))
+    _background_tasks.add(bg_task)
+    bg_task.add_done_callback(_background_tasks.discard)
 
     return {
         "task_id": task.id,

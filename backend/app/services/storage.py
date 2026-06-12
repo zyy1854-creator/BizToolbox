@@ -1,10 +1,10 @@
 import os
-import re
 import uuid
 import aiofiles
 from datetime import datetime
 from fastapi import UploadFile, HTTPException
 from app.config import get_settings
+from app.utils.security import sanitize_filename
 
 settings = get_settings()
 
@@ -19,43 +19,35 @@ _MAGIC_BYTES = {
     b"\xd0\xcf\x11\xe0": [".doc", ".xls"],
 }
 
+# 危险文件头拒绝列表（可能包含 XSS 或恶意脚本的文本类型）
+_BLOCKED_MAGIC = {
+    b"<?xml": ["html", "svg", "xml"],
+    b"<!doct": ["html", "svg"],
+    b"<html": ["html"],
+    b"<svg": ["svg"],
+}
+
 
 def _validate_magic_bytes(filepath: str, declared_ext: str) -> bool:
     try:
         with open(filepath, "rb") as f:
-            header = f.read(8)
+            header = f.read(32)
     except OSError:
         return True  # Can't read, let it pass
+    # 先检查拒绝列表
+    header_lower = header.lower()
+    for magic, exts in _BLOCKED_MAGIC.items():
+        if header_lower.startswith(magic) and declared_ext.lower().lstrip('.') in exts:
+            return False
+    # 再检查已知白名单
     for magic, exts in _MAGIC_BYTES.items():
         if header.startswith(magic):
             return declared_ext.lower() in exts
-    return True  # Unknown type, let it pass (not blocklisting)
+    return True  # 未知非文本类型放行
 
 
 def _ensure_dir(path: str):
     os.makedirs(path, exist_ok=True)
-
-
-def sanitize_filename(filename: str) -> str:
-    """
-    安全地清理文件名，防止路径遍历攻击
-    与 tools.py 中的实现保持一致
-    """
-    if not filename:
-        return "unknown"
-
-    # 获取基本文件名（去除路径）
-    safe = os.path.basename(filename)
-
-    # 移除危险字符，保留中文、字母、数字、下划线、连字符、点
-    safe = re.sub(r'[^\w\-\.一-龥]', '_', safe)
-
-    # 限制长度
-    if len(safe) > 100:
-        name, ext = os.path.splitext(safe)
-        safe = name[:95] + ext
-
-    return safe
 
 
 def _safe_filename(original: str) -> str:

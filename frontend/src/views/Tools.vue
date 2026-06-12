@@ -30,26 +30,29 @@
 </template>
 
 <script setup>
-import { ref, computed, shallowRef, defineAsyncComponent } from 'vue'
+import { ref, computed, shallowRef, defineAsyncComponent, h } from 'vue'
 import AppLayout from '../components/AppLayout.vue'
 
-// 懒加载工具组件
-const PasswordGenerator = defineAsyncComponent(() => import('./tools/PasswordGenerator.vue'))
-const JsonFormatter = defineAsyncComponent(() => import('./tools/JsonFormatter.vue'))
-const Base64Tool = defineAsyncComponent(() => import('./tools/Base64Tool.vue'))
-const UrlCodec = defineAsyncComponent(() => import('./tools/UrlCodec.vue'))
-const TimestampConverter = defineAsyncComponent(() => import('./tools/TimestampConverter.vue'))
-const RegexTester = defineAsyncComponent(() => import('./tools/RegexTester.vue'))
-const PdfToWord = defineAsyncComponent(() => import('./tools/PdfToWord.vue'))
-const WordToPdf = defineAsyncComponent(() => import('./tools/WordToPdf.vue'))
-const ImageToPdf = defineAsyncComponent(() => import('./tools/ImageToPdf.vue'))
-const ExcelMerge = defineAsyncComponent(() => import('./tools/ExcelMerge.vue'))
-const ExcelSplit = defineAsyncComponent(() => import('./tools/ExcelSplit.vue'))
-const ExcelConvert = defineAsyncComponent(() => import('./tools/ExcelConvert.vue'))
-const PdfSplit = defineAsyncComponent(() => import('./tools/PdfSplit.vue'))
-const PdfMerge = defineAsyncComponent(() => import('./tools/PdfMerge.vue'))
-const PdfCompress = defineAsyncComponent(() => import('./tools/PdfCompress.vue'))
-const BankCodeQuery = defineAsyncComponent(() => import('./tools/BankCodeQuery.vue'))
+const AsyncErrorComponent = { render() { return h('div', { style: 'padding:20px;text-align:center;color:var(--text-tertiary)' }, '组件加载失败，请刷新页面重试') } }
+
+// 懒加载工具组件（含错误回退）
+const asyncComp = (loader) => defineAsyncComponent({ loader, errorComponent: AsyncErrorComponent, timeout: 10000 })
+const PasswordGenerator = asyncComp(() => import('./tools/PasswordGenerator.vue'))
+const JsonFormatter = asyncComp(() => import('./tools/JsonFormatter.vue'))
+const Base64Tool = asyncComp(() => import('./tools/Base64Tool.vue'))
+const UrlCodec = asyncComp(() => import('./tools/UrlCodec.vue'))
+const TimestampConverter = asyncComp(() => import('./tools/TimestampConverter.vue'))
+const RegexTester = asyncComp(() => import('./tools/RegexTester.vue'))
+const PdfToWord = asyncComp(() => import('./tools/PdfToWord.vue'))
+const WordToPdf = asyncComp(() => import('./tools/WordToPdf.vue'))
+const ImageToPdf = asyncComp(() => import('./tools/ImageToPdf.vue'))
+const ExcelMerge = asyncComp(() => import('./tools/ExcelMerge.vue'))
+const ExcelSplit = asyncComp(() => import('./tools/ExcelSplit.vue'))
+const ExcelConvert = asyncComp(() => import('./tools/ExcelConvert.vue'))
+const PdfSplit = asyncComp(() => import('./tools/PdfSplit.vue'))
+const PdfMerge = asyncComp(() => import('./tools/PdfMerge.vue'))
+const PdfCompress = asyncComp(() => import('./tools/PdfCompress.vue'))
+const BankCodeQuery = asyncComp(() => import('./tools/BankCodeQuery.vue'))
 
 const tools = [
   { id: 'password-generator', name: '密码生成器', category: '文本工具', icon: 'Lock', comp: PasswordGenerator, desc: '生成随机安全密码' },

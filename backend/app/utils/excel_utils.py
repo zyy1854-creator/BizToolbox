@@ -1,6 +1,7 @@
 """Excel 公共工具函数"""
 from copy import copy
 from openpyxl import Workbook
+from app.utils.security import sanitize_filename
 
 
 def copy_sheet(source_sheet, target_sheet):
@@ -44,15 +45,6 @@ def copy_cell(source_cell, target_cell):
             target_cell.data_validation = copy(source_cell.data_validation)
         except Exception:
             pass  # 忽略数据验证复制错误
-
-
-def sanitize_filename(name: str, max_length: int = 50) -> str:
-    """清理文件名，移除非法字符"""
-    illegal_chars = ['<', '>', ':', '"', '/', '\\', '|', '?', '*']
-    result = name
-    for char in illegal_chars:
-        result = result.replace(char, '_')
-    return result[:max_length]
 
 
 def ensure_unique_sheet_name(wb: Workbook, base_name: str) -> str:

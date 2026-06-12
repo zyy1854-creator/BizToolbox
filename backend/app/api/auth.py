@@ -31,7 +31,7 @@ MAX_TRACKED_IPS = 10000  # 防止字典无限增长
 async def check_login_rate_limit(ip: str) -> bool:
     """检查登录速率，返回 True 表示允许登录"""
     async with _login_lock:
-        now = datetime.now()
+        now = datetime.now(timezone.utc)
         cutoff = now - timedelta(minutes=LOGIN_WINDOW_MINUTES)
 
         # 清理过期记录
@@ -65,13 +65,6 @@ class LoginRequest(BaseModel):
             raise ValueError('用户名长度需要3-32个字符')
         if not re.match(r'^[a-zA-Z0-9_]+$', v):
             raise ValueError('用户名只能包含字母、数字和下划线')
-        return v
-
-    @field_validator('password')
-    @classmethod
-    def validate_password(cls, v):
-        if len(v) > 128:
-            raise ValueError('密码长度不能超过128个字符')
         return v
 
 

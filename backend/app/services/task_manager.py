@@ -3,7 +3,7 @@ import uuid
 import asyncio
 import json
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, Callable, Any
 from dataclasses import dataclass, field, asdict
 from enum import Enum
@@ -147,7 +147,7 @@ class TaskManager:
                 task.status = TaskStatus.COMPLETED if success else TaskStatus.FAILED
                 task.progress = 100 if success else task.progress
                 task.error = error
-                task.completed_at = datetime.now()
+                task.completed_at = datetime.now(timezone.utc)
                 self._save_tasks()
 
     def register_progress_callback(self, task_id: str, callback: Callable):
@@ -163,7 +163,7 @@ class TaskManager:
                 pass
 
     def cleanup_old_tasks(self, max_age_hours: int = 24):
-        now = datetime.now()
+        now = datetime.now(timezone.utc)
         to_remove = []
         with self._lock:
             for task_id, task in self._tasks.items():

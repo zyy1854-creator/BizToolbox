@@ -106,7 +106,8 @@ async def import_software_compliance(
     try:
         import openpyxl
         workbook = openpyxl.load_workbook(file_path, read_only=True)
-        sheet = workbook.active
+        try:
+            sheet = workbook.active
 
         success = 0
         failed = 0
@@ -206,6 +207,7 @@ async def import_software_compliance(
         await db.rollback()
         raise HTTPException(status_code=500, detail=f"导入失败: {str(e)}")
     finally:
+        workbook.close()
         if os.path.exists(file_path):
             os.remove(file_path)
 

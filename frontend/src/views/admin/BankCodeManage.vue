@@ -164,7 +164,7 @@
 import { ref, onMounted } from 'vue'
 import { bankCodesAPI, uploadWithProgress } from '../../api'
 import AppLayout from '../../components/AppLayout.vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
 
 const tableData = ref([])
@@ -304,6 +304,13 @@ async function handleBatchDelete() {
     ElMessage.warning('请选择要删除的记录')
     return
   }
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除选中的 ${selectedIds.value.length} 条记录吗？`,
+      '批量删除确认',
+      { type: 'warning' }
+    )
+  } catch { return }
   try {
     await bankCodesAPI.batchDelete(selectedIds.value)
     ElMessage.success('批量删除成功')

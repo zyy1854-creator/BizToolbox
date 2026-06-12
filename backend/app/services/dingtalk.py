@@ -3,7 +3,7 @@ import httpx
 import secrets
 import logging
 from urllib.parse import urlencode
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -48,10 +48,10 @@ async def close_http_client():
 def get_auth_url() -> tuple[str, str]:
     """生成钉钉授权 URL 和 state 参数"""
     state = secrets.token_urlsafe(32)
-    _oauth_states[state] = datetime.now()
+    _oauth_states[state] = datetime.now(timezone.utc)
 
     # 清理过期的 state
-    cutoff = datetime.now() - timedelta(minutes=STATE_EXPIRE_MINUTES)
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=STATE_EXPIRE_MINUTES)
     expired = [k for k, v in _oauth_states.items() if v < cutoff]
     for k in expired:
         del _oauth_states[k]
@@ -74,7 +74,7 @@ def verify_state(state: str) -> bool:
         return False
     created = _oauth_states.pop(state)
     # 检查是否过期
-    return (datetime.now() - created).total_seconds() < STATE_EXPIRE_MINUTES * 60
+    return (datetime.now(timezone.utc) - created).total_seconds() < STATE_EXPIRE_MINUTES * 60
 
 
 async def get_access_token(code: str) -> dict:

@@ -1,7 +1,7 @@
 """通用下载服务 - 临时下载 token 管理"""
 import secrets
 import threading
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 # 内存中存储临时下载 token 和 SSE token
@@ -39,7 +39,7 @@ def create_download_token(file_path: str, filename: str, user_id: int, expires_m
             "file_path": file_path,
             "filename": filename,
             "user_id": user_id,
-            "expires": datetime.now() + timedelta(minutes=expires_minutes)
+            "expires": datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
         }
         return token
 
@@ -59,7 +59,7 @@ def get_download_info(token: str) -> Optional[dict]:
         if not token_data or token_data.get("type") != "download":
             return None
 
-        if datetime.now() > token_data["expires"]:
+        if datetime.now(timezone.utc) > token_data["expires"]:
             del _download_tokens[token]
             return None
 
@@ -99,7 +99,7 @@ def create_sse_token(user_id: int, task_id: str, expires_minutes: int = 10) -> s
             "type": "sse",
             "user_id": user_id,
             "task_id": task_id,
-            "expires": datetime.now() + timedelta(minutes=expires_minutes)
+            "expires": datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
         }
         return token
 
@@ -120,7 +120,7 @@ def verify_sse_token(token: str, task_id: str) -> Optional[int]:
         if not token_data or token_data.get("type") != "sse":
             return None
 
-        if datetime.now() > token_data["expires"]:
+        if datetime.now(timezone.utc) > token_data["expires"]:
             del _download_tokens[token]
             return None
 
@@ -133,7 +133,7 @@ def verify_sse_token(token: str, task_id: str) -> Optional[int]:
 def cleanup_expired_tokens():
     """清理过期 token（可定时调用）"""
     with _token_lock:
-        now = datetime.now()
+        now = datetime.now(timezone.utc)
         expired = [k for k, v in _download_tokens.items() if v["expires"] < now]
         for k in expired:
             del _download_tokens[k]

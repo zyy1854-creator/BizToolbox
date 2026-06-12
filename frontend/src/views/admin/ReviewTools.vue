@@ -56,7 +56,7 @@ async function handleReject(row) {
       ElMessage.success('已驳回')
       list.value = list.value.filter((t) => t.id !== row.id)
     }
-  } catch {}
+  } catch (e) { if (e !== 'cancel' && e?.message !== 'cancel') ElMessage.error('操作失败') }
 }
 
 async function download(row) {
