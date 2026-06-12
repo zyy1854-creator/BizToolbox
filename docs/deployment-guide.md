@@ -504,29 +504,114 @@ sudo ufw status
 
 ## 十、定时备份
 
-创建数据库备份脚本：
+项目自带备份脚本 `scripts/backup.sh`，支持数据库、上传文件和环境配置的自动备份。
+
+### 10.1 配置 cron 定时任务
 
 ```bash
-sudo nano /etc/cron.daily/biztoolbox-backup
+crontab -e
 ```
 
-```bash
-#!/bin/bash
-BACKUP_DIR=/home/ubuntu/backups
-mkdir -p $BACKUP_DIR
-DATE=$(date +%Y%m%d_%H%M%S)
-pg_dump -U biztoolbox biztoolbox > $BACKUP_DIR/biztoolbox_$DATE.sql
-# 保留最近7天的备份
-find $BACKUP_DIR -name "*.sql" -mtime +7 -delete
+添加以下内容：
+
+```cron
+# 每天凌晨 2 点自动备份
+0 2 * * * /home/YOUR_USER/BizToolbox/scripts/backup.sh >> /home/YOUR_USER/logs/backup.log 2>&1
+# 每小时清理临时文件
+0 * * * * find /home/YOUR_USER/BizToolbox/backend/uploads/temp -type f -mmin +60 -delete 2>/dev/null
 ```
 
+> **注意：** 将 `YOUR_USER` 替换为实际用户名。
+
+### 10.2 给脚本添加执行权限
+
 ```bash
-sudo chmod +x /etc/cron.daily/biztoolbox-backup
+chmod +x /home/YOUR_USER/BizToolbox/scripts/backup.sh
+```
+
+### 10.3 手动执行验证
+
+```bash
+/home/YOUR_USER/BizToolbox/scripts/backup.sh
+```
+
+成功后会显示备份文件列表和总大小。
+
+### 10.4 备份内容说明
+
+| 备份项 | 文件格式 | 说明 |
+|--------|----------|------|
+| 数据库 | `db_YYYYMMDD_HHMMSS.dump` | PostgreSQL 自定义格式，支持选择性恢复 |
+| 上传文件 | `uploads_YYYYMMDD_HHMMSS.tar.gz` | 软件包、共享工具等用户上传文件 |
+| 环境配置 | `env_YYYYMMDD_HHMMSS` | .env 文件副本（权限 600） |
+
+### 10.5 恢复数据库
+
+```bash
+# 查看备份内容（不恢复）
+pg_restore -l /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
+
+# 完整恢复（先创建空数据库）
+sudo -u postgres psql -c "DROP DATABASE biztoolbox;"
+sudo -u postgres psql -c "CREATE DATABASE biztoolbox OWNER biztoolbox;"
+pg_restore -U biztoolbox -d biztoolbox /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
+
+# 选择性恢复（只恢复特定表）
+pg_restore -U biztoolbox -d biztoolbox -t users /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
+```
+
+### 10.6 恢复上传文件
+
+```bash
+tar -xzf /home/YOUR_USER/backups/uploads_XXXXXXXX_XXXXXX.tar.gz -C /home/YOUR_USER/BizToolbox/backend/
 ```
 
 ---
 
-## 十一、故障排查
+## 十一、日志轮转
+
+系统日志（journalctl）默认无大小限制，长期运行会占满磁盘。建议配置限制。
+
+### 11.1 配置 journald 日志限制
+
+```bash
+sudo nano /etc/systemd/journald.conf
+```
+
+修改以下配置：
+
+```ini
+[Journal]
+SystemMaxUse=200M       # 日志最大占用 200MB
+SystemMaxFiles=10       # 最多保留 10 个日志文件
+MaxRetentionSec=7day    # 日志最多保留 7 天
+```
+
+重启 journald 生效：
+
+```bash
+sudo systemctl restart systemd-journald
+```
+
+### 11.2 验证日志配置
+
+```bash
+journalctl --disk-usage
+```
+
+### 11.3 手动清理日志（可选）
+
+```bash
+# 只保留最近 3 天的日志
+sudo journalctl --vacuum-time=3d
+
+# 只保留 100MB 日志
+sudo journalctl --vacuum-size=100M
+```
+
+---
+
+## 十二、故障排查
 
 | 问题 | 排查步骤 |
 |------|----------|
@@ -541,7 +626,7 @@ sudo chmod +x /etc/cron.daily/biztoolbox-backup
 
 ---
 
-## 十二、监控建议
+## 十三、监控建议
 
 ```bash
 # 磁盘使用（上传文件会占用空间）

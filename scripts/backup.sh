@@ -6,9 +6,10 @@
 
 set -e
 
-# 配置变量（根据实际部署修改）
-PROJECT_DIR="${PROJECT_DIR:-/home/YOUR_USER/BizToolbox}"
-BACKUP_DIR="${BACKUP_DIR:-/home/YOUR_USER/backups}"
+# 自动检测项目目录（脚本所在目录的上级目录）
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_DIR="${PROJECT_DIR:-$(dirname "$SCRIPT_DIR")}"
+BACKUP_DIR="${BACKUP_DIR:-$(dirname "$PROJECT_DIR")/backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-7}"
 
 DATE=$(date +%Y%m%d_%H%M%S)
@@ -29,8 +30,9 @@ pg_dump -U biztoolbox -F c -f "$BACKUP_DIR/db_$DATE.dump" biztoolbox 2>/dev/null
 
 # 2. 上传文件备份
 echo "[2/4] 备份上传文件..."
-if [ -d "$PROJECT_DIR/uploads" ]; then
-    tar -czf "$BACKUP_DIR/uploads_$DATE.tar.gz" -C "$PROJECT_DIR" uploads/
+UPLOAD_DIR="$PROJECT_DIR/backend/uploads"
+if [ -d "$UPLOAD_DIR" ]; then
+    tar -czf "$BACKUP_DIR/uploads_$DATE.tar.gz" -C "$PROJECT_DIR/backend" uploads/
 else
     echo "⚠️ uploads 目录不存在，跳过"
 fi
