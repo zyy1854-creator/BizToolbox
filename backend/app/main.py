@@ -79,26 +79,29 @@ async def periodic_cleanup():
                 # 从未登录的用户，需要 created_at 超过 7 天才停用
                 created_cutoff = now - timedelta(days=7)
 
-                result = await session.execute(
-                    update(User)
+                # 先查出要停用的用户 ID（分批）
+                sub_result = await session.execute(
+                    select(User.id)
                     .where(User.is_admin.is_(False))
                     .where(User.is_active.is_(True))
                     .where(
                         or_(
-                            # 有登录记录但长期未登录
                             User.last_login_at < inactive_cutoff,
-                            # 从未登录且创建时间超过 7 天
                             User.last_login_at.is_(None) & (User.created_at < created_cutoff)
                         )
                     )
-                    .values(is_active=False)
-                    .returning(User.id)
                     .limit(settings.user_cleanup_batch_size)
                 )
-                deactivated_ids = result.fetchall()
-                await session.commit()
-                if deactivated_ids:
-                    logger.info(f"已自动停用 {len(deactivated_ids)} 个长期未登录用户")
+                user_ids = [row[0] for row in sub_result.fetchall()]
+
+                if user_ids:
+                    await session.execute(
+                        update(User)
+                        .where(User.id.in_(user_ids))
+                        .values(is_active=False)
+                    )
+                    await session.commit()
+                    logger.info(f"已自动停用 {len(user_ids)} 个长期未登录用户")
 
             logger.info("已完成定时清理：过期 token、旧任务和停用长期未登录用户")
         except Exception as e:
