@@ -230,7 +230,7 @@ server {
     server_name tools.你的公司域名.com;
 
     # 上传文件大小限制
-    client_max_body_size 100m;
+    client_max_body_size 1024m;
 
     # 后端 API
     location /api {
@@ -360,7 +360,7 @@ server {
     ssl_ciphers HIGH:!aNULL:!MD5;
     ssl_prefer_server_ciphers on;
 
-    client_max_body_size 100m;
+    client_max_body_size 1024m;
 
     # ... 其余配置保持不变（gzip、location 等）
 }
@@ -554,11 +554,13 @@ pg_restore -l /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
 # 完整恢复（先创建空数据库）
 sudo -u postgres psql -c "DROP DATABASE biztoolbox;"
 sudo -u postgres psql -c "CREATE DATABASE biztoolbox OWNER biztoolbox;"
-pg_restore -U biztoolbox -d biztoolbox /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
+PGPASSWORD='你的数据库密码' pg_restore -h localhost -U biztoolbox -d biztoolbox /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
 
 # 选择性恢复（只恢复特定表）
-pg_restore -U biztoolbox -d biztoolbox -t users /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
+PGPASSWORD='你的数据库密码' pg_restore -h localhost -U biztoolbox -d biztoolbox -t users /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
 ```
+
+> **注意：** PostgreSQL 默认 local 连接使用 peer 认证，非 postgres 用户需加 `-h localhost` 走 TCP 密码认证。备份脚本会自动从 `.env` 读取密码，无需手动配置。
 
 ### 10.6 恢复上传文件
 
@@ -623,6 +625,7 @@ sudo journalctl --vacuum-size=100M
 | 502 Bad Gateway | 检查后端是否运行：`sudo systemctl status biztoolbox` |
 | 前端白屏 | 检查 Nginx root 路径是否指向正确的 dist 目录 |
 | SECRET_KEY未配置 | `.env` 中 `SECRET_KEY` 必须设置至少32字符 |
+| 上传文件 413 错误 | 检查 Nginx `client_max_body_size` 配置，软件上传需设为 `1024m` |
 
 ---
 
