@@ -308,92 +308,92 @@ async def import_bank_codes(
         try:
             sheet = workbook.active
 
-        success = 0
-        failed = 0
-        errors = []
-        batch_size = 1000  # 每批处理 1000 行
-        batch_data = []
+            success = 0
+            failed = 0
+            errors = []
+            batch_size = 1000  # 每批处理 1000 行
+            batch_data = []
 
-        # 假设第一行是表头，从第二行开始读取
-        # 列顺序：联行号、银行名、省名、市名、县名、支行名、地区码、银行编号
-        for row_num, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
-            try:
-                # 跳过空行
-                if not row or not row[0]:
-                    continue
+            # 假设第一行是表头，从第二行开始读取
+            # 列顺序：联行号、银行名、省名、市名、县名、支行名、地区码、银行编号
+            for row_num, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+                try:
+                    # 跳过空行
+                    if not row or not row[0]:
+                        continue
 
-                bank_code_val = str(row[0]).strip() if row[0] else None
-                if not bank_code_val:
-                    continue
+                    bank_code_val = str(row[0]).strip() if row[0] else None
+                    if not bank_code_val:
+                        continue
 
-                # 收集数据
-                batch_data.append({
-                    'bank_code': bank_code_val,
-                    'bank_name': str(row[1]).strip() if row[1] else "",
-                    'province': str(row[2]).strip() if row[2] else "",
-                    'city': str(row[3]).strip() if row[3] else "",
-                    'county': str(row[4]).strip() if row[4] else None,
-                    'branch_name': str(row[5]).strip() if row[5] else "",
-                    'region_code': str(row[6]).strip() if row[6] else None,
-                    'bank_code_short': str(row[7]).strip() if row[7] else None,
-                })
+                    # 收集数据
+                    batch_data.append({
+                        'bank_code': bank_code_val,
+                        'bank_name': str(row[1]).strip() if row[1] else "",
+                        'province': str(row[2]).strip() if row[2] else "",
+                        'city': str(row[3]).strip() if row[3] else "",
+                        'county': str(row[4]).strip() if row[4] else None,
+                        'branch_name': str(row[5]).strip() if row[5] else "",
+                        'region_code': str(row[6]).strip() if row[6] else None,
+                        'bank_code_short': str(row[7]).strip() if row[7] else None,
+                    })
 
-                # 批量插入
-                if len(batch_data) >= batch_size:
-                    stmt = insert(BankCode.__table__).values(batch_data).on_conflict_do_update(
-                        index_elements=['bank_code'],
-                        set_={
-                            'bank_name': insert(BankCode.__table__).excluded.bank_name,
-                            'province': insert(BankCode.__table__).excluded.province,
-                            'city': insert(BankCode.__table__).excluded.city,
-                            'county': insert(BankCode.__table__).excluded.county,
-                            'branch_name': insert(BankCode.__table__).excluded.branch_name,
-                            'region_code': insert(BankCode.__table__).excluded.region_code,
-                            'bank_code_short': insert(BankCode.__table__).excluded.bank_code_short,
-                            'updated_at': func.now(),
-                        }
-                    )
-                    await db.execute(stmt)
-                    success += len(batch_data)
-                    batch_data = []
+                    # 批量插入
+                    if len(batch_data) >= batch_size:
+                        stmt = insert(BankCode.__table__).values(batch_data).on_conflict_do_update(
+                            index_elements=['bank_code'],
+                            set_={
+                                'bank_name': insert(BankCode.__table__).excluded.bank_name,
+                                'province': insert(BankCode.__table__).excluded.province,
+                                'city': insert(BankCode.__table__).excluded.city,
+                                'county': insert(BankCode.__table__).excluded.county,
+                                'branch_name': insert(BankCode.__table__).excluded.branch_name,
+                                'region_code': insert(BankCode.__table__).excluded.region_code,
+                                'bank_code_short': insert(BankCode.__table__).excluded.bank_code_short,
+                                'updated_at': func.now(),
+                            }
+                        )
+                        await db.execute(stmt)
+                        success += len(batch_data)
+                        batch_data = []
 
-            except Exception as e:
-                failed += 1
-                if len(errors) < 20:
-                    errors.append(f"第{row_num}行: {str(e)}")
+                except Exception as e:
+                    failed += 1
+                    if len(errors) < 20:
+                        errors.append(f"第{row_num}行: {str(e)}")
 
-        # 处理剩余数据
-        if batch_data:
-            stmt = insert(BankCode.__table__).values(batch_data).on_conflict_do_update(
-                index_elements=['bank_code'],
-                set_={
-                    'bank_name': insert(BankCode.__table__).excluded.bank_name,
-                    'province': insert(BankCode.__table__).excluded.province,
-                    'city': insert(BankCode.__table__).excluded.city,
-                    'county': insert(BankCode.__table__).excluded.county,
-                    'branch_name': insert(BankCode.__table__).excluded.branch_name,
-                    'region_code': insert(BankCode.__table__).excluded.region_code,
-                    'bank_code_short': insert(BankCode.__table__).excluded.bank_code_short,
-                    'updated_at': func.now(),
-                }
+            # 处理剩余数据
+            if batch_data:
+                stmt = insert(BankCode.__table__).values(batch_data).on_conflict_do_update(
+                    index_elements=['bank_code'],
+                    set_={
+                        'bank_name': insert(BankCode.__table__).excluded.bank_name,
+                        'province': insert(BankCode.__table__).excluded.province,
+                        'city': insert(BankCode.__table__).excluded.city,
+                        'county': insert(BankCode.__table__).excluded.county,
+                        'branch_name': insert(BankCode.__table__).excluded.branch_name,
+                        'region_code': insert(BankCode.__table__).excluded.region_code,
+                        'bank_code_short': insert(BankCode.__table__).excluded.bank_code_short,
+                        'updated_at': func.now(),
+                    }
+                )
+                await db.execute(stmt)
+                success += len(batch_data)
+
+            await db.commit()
+
+            return ImportResult(
+                success=success,
+                failed=failed,
+                errors=errors,
+                total=success + failed
             )
-            await db.execute(stmt)
-            success += len(batch_data)
 
-        await db.commit()
-
-        return ImportResult(
-            success=success,
-            failed=failed,
-            errors=errors,
-            total=success + failed
-        )
-
-    except Exception as e:
-        await db.rollback()
-        raise HTTPException(status_code=500, detail=f"导入失败: {str(e)}")
-    finally:
-        workbook.close()
-        # 清理临时文件
-        if os.path.exists(file_path):
-            os.remove(file_path)
+        except Exception as e:
+            await db.rollback()
+            raise HTTPException(status_code=500, detail=f"导入失败: {str(e)}")
+        finally:
+            workbook.close()
+            # 清理临时文件
+            if os.path.exists(file_path):
+                os.remove(file_path)
