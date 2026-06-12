@@ -77,7 +77,7 @@
                 <el-input
                   v-else
                   v-model="pv.download_url"
-                  placeholder="下载链接"
+                  placeholder="需以 http:// 或 https:// 开头"
                   style="width: 250px; margin-left: 8px"
                 />
 
@@ -222,6 +222,10 @@ async function handleSubmit() {
     }
     if (pv.link_type === 'external' && !pv.download_url) {
       ElMessage.warning('请填写外部链接')
+      return
+    }
+    if (pv.link_type === 'external' && pv.download_url && !/^https?:\/\/.+/.test(pv.download_url)) {
+      ElMessage.warning('外部链接必须以 http:// 或 https:// 开头')
       return
     }
     if (pv.link_type === 'internal' && !pv.file && !pv.existingFile) {

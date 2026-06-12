@@ -12,10 +12,10 @@
         <el-form-item label="输出文件名">
           <el-input v-model="outputName" style="width: 200px"><template #append>.docx</template></el-input>
         </el-form-item>
-        <el-form-item label="OCR识别">
-          <el-checkbox v-model="enableOcr">图片转文字</el-checkbox>
+        <el-form-item label="图片转文字">
+          <el-switch v-model="enableOcr" active-text="开启" inactive-text="关闭" />
           <div class="ocr-tip">
-            勾选后，PDF中的图片将被识别为可编辑文字<br>
+            开启后，PDF中的图片将被识别为可编辑文字<br>
             <strong style="color: #409EFF">系统会自动选择最优处理方式（本地/云端）</strong>
           </div>
         </el-form-item>
