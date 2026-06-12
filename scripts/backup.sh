@@ -23,10 +23,19 @@ echo "备份目录: $BACKUP_DIR"
 
 # 1. 数据库备份
 echo "[1/4] 备份数据库..."
+# 从 .env 读取数据库密码，设置 PGPASSWORD 环境变量
+if [ -f "$PROJECT_DIR/backend/.env" ]; then
+    DB_PASSWORD=$(grep '^DATABASE_URL=' "$PROJECT_DIR/backend/.env" | sed 's|.*://[^:]*:\([^@]*\)@.*|\1|' | python3 -c "import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read().strip()))" 2>/dev/null)
+    if [ -n "$DB_PASSWORD" ]; then
+        export PGPASSWORD="$DB_PASSWORD"
+    fi
+fi
 pg_dump -U biztoolbox -F c -f "$BACKUP_DIR/db_$DATE.dump" biztoolbox 2>/dev/null || {
-    echo "⚠️ 数据库备份失败，请检查数据库连接"
+    echo "⚠️ 数据库备份失败，请检查数据库连接或 .pgpass 配置"
+    unset PGPASSWORD
     exit 1
 }
+unset PGPASSWORD
 
 # 2. 上传文件备份
 echo "[2/4] 备份上传文件..."
