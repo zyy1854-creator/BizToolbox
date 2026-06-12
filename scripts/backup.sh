@@ -30,7 +30,7 @@ if [ -f "$PROJECT_DIR/backend/.env" ]; then
         export PGPASSWORD="$DB_PASSWORD"
     fi
 fi
-pg_dump -U biztoolbox -F c -f "$BACKUP_DIR/db_$DATE.dump" biztoolbox 2>/dev/null || {
+pg_dump -h localhost -U biztoolbox -F c -f "$BACKUP_DIR/db_$DATE.dump" biztoolbox 2>/dev/null || {
     echo "⚠️ 数据库备份失败，请检查数据库连接或 .pgpass 配置"
     unset PGPASSWORD
     exit 1
