@@ -130,8 +130,8 @@ class ImageToPdfProcessor(FileProcessor):
                 try:
                     if os.path.exists(temp_pdf):
                         os.remove(temp_pdf)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"清理临时文件失败: {e}")
 
     def _convert_batched(
         self,
@@ -180,14 +180,14 @@ class ImageToPdfProcessor(FileProcessor):
             for page in pages:
                 try:
                     page.close()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"关闭页面图片失败: {e}")
             # 关闭原始图片
             for img in temp_images:
                 try:
                     img.close()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"关闭原始图片失败: {e}")
 
     def _ensure_rgb(self, img: Image.Image) -> Image.Image:
         """确保图片为 RGB 模式"""
@@ -281,8 +281,8 @@ class ImageToPdfProcessor(FileProcessor):
                 # 关闭缩放后的临时图片
                 try:
                     img_resized.close()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"关闭缩放图片失败: {e}")
 
             pages.append(page)
 

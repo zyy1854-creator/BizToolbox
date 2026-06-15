@@ -111,11 +111,10 @@ class PdfSplitProcessor(FileProcessor):
             end_page = min((i + 1) * pages_per_file, total_pages)
             report(progress, f"生成文件 {i + 1}/{file_count}（第 {start_page + 1}-{end_page} 页）")
 
-            new_doc = fitz.open()
-            new_doc.insert_pdf(doc, from_page=start_page, to_page=end_page - 1)
-            file_path = os.path.join(temp_dir, f"{output_name}_{i + 1}.pdf")
-            new_doc.save(file_path)
-            new_doc.close()
+            with fitz.open() as new_doc:
+                new_doc.insert_pdf(doc, from_page=start_page, to_page=end_page - 1)
+                file_path = os.path.join(temp_dir, f"{output_name}_{i + 1}.pdf")
+                new_doc.save(file_path)
             files.append(file_path)
 
         return files
@@ -129,11 +128,10 @@ class PdfSplitProcessor(FileProcessor):
             progress = 10 + int((i / len(ranges)) * 75)
             report(progress, f"生成文件 {i + 1}/{len(ranges)}（第 {start}-{end} 页）")
 
-            new_doc = fitz.open()
-            new_doc.insert_pdf(doc, from_page=start - 1, to_page=end - 1)
-            file_path = os.path.join(temp_dir, f"{output_name}_{i + 1}.pdf")
-            new_doc.save(file_path)
-            new_doc.close()
+            with fitz.open() as new_doc:
+                new_doc.insert_pdf(doc, from_page=start - 1, to_page=end - 1)
+                file_path = os.path.join(temp_dir, f"{output_name}_{i + 1}.pdf")
+                new_doc.save(file_path)
             files.append(file_path)
 
         return files
@@ -147,11 +145,10 @@ class PdfSplitProcessor(FileProcessor):
             progress = 10 + int((i / len(pages)) * 75)
             report(progress, f"提取第 {page_num} 页")
 
-            new_doc = fitz.open()
-            new_doc.insert_pdf(doc, from_page=page_num - 1, to_page=page_num - 1)
-            file_path = os.path.join(temp_dir, f"{output_name}_第{page_num}页.pdf")
-            new_doc.save(file_path)
-            new_doc.close()
+            with fitz.open() as new_doc:
+                new_doc.insert_pdf(doc, from_page=page_num - 1, to_page=page_num - 1)
+                file_path = os.path.join(temp_dir, f"{output_name}_第{page_num}页.pdf")
+                new_doc.save(file_path)
             files.append(file_path)
 
         return files

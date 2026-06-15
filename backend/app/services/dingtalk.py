@@ -101,6 +101,9 @@ async def get_access_token(code: str) -> dict:
             logger.error(f"钉钉 API 超时，已达最大重试次数: {e}")
             raise
         except httpx.HTTPStatusError as e:
+            if e.response.status_code >= 500 and attempt < 2:
+                logger.warning(f"钉钉 API 服务器错误 {e.response.status_code}，重试 {attempt + 1}/3")
+                continue
             logger.error(f"钉钉 API 返回错误: {e.response.status_code} - {e.response.text}")
             raise
 
@@ -124,5 +127,8 @@ async def get_user_info(access_token: str) -> dict:
             logger.error(f"钉钉 API 超时，已达最大重试次数: {e}")
             raise
         except httpx.HTTPStatusError as e:
+            if e.response.status_code >= 500 and attempt < 2:
+                logger.warning(f"钉钉 API 服务器错误 {e.response.status_code}，重试 {attempt + 1}/3")
+                continue
             logger.error(f"钉钉 API 返回错误: {e.response.status_code} - {e.response.text}")
             raise

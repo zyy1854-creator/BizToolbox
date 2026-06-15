@@ -166,8 +166,8 @@ class PdfToWordProcessor(FileProcessor):
                 try:
                     if os.path.exists(tf):
                         os.unlink(tf)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"清理临时文件失败: {e}")
             # 释放 OCR 内存
             del ocr
             gc.collect()

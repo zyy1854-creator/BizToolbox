@@ -69,9 +69,8 @@ class PdfMergeProcessor(FileProcessor):
                 if not os.path.exists(file_path):
                     raise RuntimeError(f"文件不存在: {file_path}")
 
-                doc = fitz.open(file_path)
-                output_doc.insert_pdf(doc)
-                doc.close()
+                with fitz.open(file_path) as doc:
+                    output_doc.insert_pdf(doc)
 
             report(90, "保存输出文件...")
             output_doc.save(output_path)

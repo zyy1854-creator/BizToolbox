@@ -150,7 +150,8 @@ class BaiduOCRProvider(CloudOCRProvider):
                     if "error_code" in data:
                         return OCRResult("", False, data.get("error_msg", "未知错误"))
 
-                    words = [item["words"] for item in data.get("words_result", [])]
+                    words = [w for item in data.get("words_result", [])
+                             if (w := item.get("words", "").strip())]
                     return OCRResult("\n".join(words), True)
 
                 except httpx.TimeoutException as e:
@@ -263,7 +264,8 @@ class TencentOCRProvider(CloudOCRProvider):
                         if "Error" in response:
                             return OCRResult("", False, response["Error"].get("Message", "未知错误"))
 
-                        texts = [item["DetectedText"] for item in response.get("TextDetections", [])]
+                        texts = [t for item in response.get("TextDetections", [])
+                                 if (t := item.get("DetectedText", "").strip())]
                         return OCRResult("\n".join(texts), True)
 
                     return OCRResult("", False, "响应格式错误")

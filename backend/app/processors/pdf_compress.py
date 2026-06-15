@@ -74,43 +74,41 @@ class PdfCompressProcessor(FileProcessor):
 
         logger.info(f"开始 PDF 压缩: {input_path}, 质量: {quality}")
 
-        doc = fitz.open(input_path)
-        total_pages = len(doc)
+        with fitz.open(input_path) as doc:
+            total_pages = len(doc)
 
-        try:
-            if remove_metadata:
-                report(10, "移除元数据...")
-                doc.set_metadata({})
+            try:
+                if remove_metadata:
+                    report(10, "移除元数据...")
+                    doc.set_metadata({})
 
-            # 显示处理进度
-            for page_num in range(total_pages):
-                progress = 15 + int((page_num / total_pages) * 60) if total_pages > 0 else 45
-                if page_num % max(1, total_pages // 10) == 0:
-                    report(progress, f"优化第 {page_num + 1}/{total_pages} 页...")
+                # 显示处理进度
+                for page_num in range(total_pages):
+                    progress = 15 + int((page_num / total_pages) * 60) if total_pages > 0 else 45
+                    if page_num % max(1, total_pages // 10) == 0:
+                        report(progress, f"优化第 {page_num + 1}/{total_pages} 页...")
 
-            report(80, "保存压缩文件...")
-            doc.save(
-                output_path,
-                garbage=4,
-                deflate=True,
-                clean=True,
-            )
+                report(80, "保存压缩文件...")
+                doc.save(
+                    output_path,
+                    garbage=4,
+                    deflate=True,
+                    clean=True,
+                )
 
-            compressed_size = os.path.getsize(output_path)
+                compressed_size = os.path.getsize(output_path)
 
-            if compressed_size < original_size:
-                ratio = (1 - compressed_size / original_size) * 100
-                report(100, f"压缩完成，大小: {self._format_size(compressed_size)}（减少 {ratio:.1f}%）")
-            else:
-                report(100, f"压缩完成，大小: {self._format_size(compressed_size)}（文件已是最优）")
+                if compressed_size < original_size:
+                    ratio = (1 - compressed_size / original_size) * 100
+                    report(100, f"压缩完成，大小: {self._format_size(compressed_size)}（减少 {ratio:.1f}%）")
+                else:
+                    report(100, f"压缩完成，大小: {self._format_size(compressed_size)}（文件已是最优）")
 
-            logger.info(f"PDF 压缩完成: {output_path}, 原大小: {original_size}, 压缩后: {compressed_size}")
+                logger.info(f"PDF 压缩完成: {output_path}, 原大小: {original_size}, 压缩后: {compressed_size}")
 
-        except Exception as e:
-            logger.error(f"PDF 压缩失败: {str(e)}", exc_info=True)
-            raise RuntimeError(f"压缩失败: {str(e)}")
-        finally:
-            doc.close()
+            except Exception as e:
+                logger.error(f"PDF 压缩失败: {str(e)}", exc_info=True)
+                raise RuntimeError(f"压缩失败: {str(e)}")
 
     def _format_size(self, size: int) -> str:
         """格式化文件大小"""

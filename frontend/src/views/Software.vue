@@ -95,11 +95,11 @@ async function download(row, platform) {
       // 外部链接，复制到剪贴板
       await copyToClipboard(download_url)
       ElMessageBox.alert(
-        `下载链接已复制到剪贴板，请在浏览器地址栏粘贴打开：\n\n${download_url}`,
+        `下载链接已复制到剪贴板，请在浏览器地址栏粘贴打开：\n\n${download_url}\n\n⚠️ 注意：此为外部链接，请确认网址安全后再访问`,
         '获取下载链接',
         {
           confirmButtonText: '确定',
-          type: 'success'
+          type: 'warning'
         }
       )
     } else {

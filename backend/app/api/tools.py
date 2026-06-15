@@ -763,14 +763,13 @@ async def get_pdf_info(
         raise HTTPException(status_code=400, detail=f"文件大小超过限制 ({max_size // (1024*1024)}MB)")
 
     try:
-        doc = fitz.open(tmp_path)
-        info = {
-            "pages": len(doc),
-            "title": doc.metadata.get("title", ""),
-            "author": doc.metadata.get("author", ""),
-            "file_size": total_size,
-        }
-        doc.close()
+        with fitz.open(tmp_path) as doc:
+            info = {
+                "pages": len(doc),
+                "title": doc.metadata.get("title", ""),
+                "author": doc.metadata.get("author", ""),
+                "file_size": total_size,
+            }
         return info
     finally:
         if os.path.exists(tmp_path):

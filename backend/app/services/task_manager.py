@@ -179,8 +179,8 @@ class TaskManager:
                             os.remove(task.input_path)
                         if os.path.exists(task.output_path):
                             os.remove(task.output_path)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.warning(f"清理任务文件失败: {e}")
             if to_remove:
                 self._save_tasks()
 
