@@ -108,7 +108,7 @@ async def get_download_token(
 async def get_pending_download_token(
     tool_id: int,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_admin_user),
+    admin_user: User = Depends(get_admin_user),
 ):
     """获取待审核工具的下载链接（管理员专用）"""
     stmt = select(SharedTool).where(SharedTool.id == tool_id, SharedTool.status == "pending")
@@ -123,7 +123,7 @@ async def get_pending_download_token(
     # 生成临时下载 token
     ext = os.path.splitext(tool.file_path)[1]
     filename = tool.name + ext
-    token = create_download_token(tool.file_path, filename, _.id)
+    token = create_download_token(tool.file_path, filename, admin_user.id)
 
     return {"download_url": f"/api/tools/download/{token}"}
 

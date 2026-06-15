@@ -2,12 +2,15 @@ import asyncio
 import os
 import gc
 import tempfile
+import logging
 from typing import Callable, Optional
 from pdf2docx import Converter
 import fitz  # PyMuPDF
 from docx import Document
 from docx.shared import Inches
 from app.processors.base import FileProcessor
+
+logger = logging.getLogger(__name__)
 
 
 def _get_ocr():
