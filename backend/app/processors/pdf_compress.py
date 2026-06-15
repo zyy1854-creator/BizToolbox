@@ -82,13 +82,7 @@ class PdfCompressProcessor(FileProcessor):
                     report(10, "移除元数据...")
                     doc.set_metadata({})
 
-                # 显示处理进度
-                for page_num in range(total_pages):
-                    progress = 15 + int((page_num / total_pages) * 60) if total_pages > 0 else 45
-                    if page_num % max(1, total_pages // 10) == 0:
-                        report(progress, f"优化第 {page_num + 1}/{total_pages} 页...")
-
-                report(80, "保存压缩文件...")
+                report(15, f"正在压缩保存（共 {total_pages} 页）...")
                 doc.save(
                     output_path,
                     garbage=4,
