@@ -1,7 +1,7 @@
 import os
 import json
 import logging
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query, Request
 from fastapi.responses import FileResponse
 from sqlalchemy import select, update as sql_update, delete as sql_delete
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +12,7 @@ from app.models.software import Software, SoftwareVersion
 from app.models.download_log import DownloadLog
 from app.schemas.software import SoftwareCreate, SoftwareUpdate, SoftwareOut, SoftwareVersionOut, PlatformConfig
 from app.utils.dependencies import get_current_user, get_admin_user
+from app.utils.audit import log_audit
 from app.services.storage import save_upload, delete_file
 from app.services.download_service import create_download_token
 from app.config import get_settings
@@ -297,6 +298,7 @@ async def update_software(
 @router.delete("/{software_id}")
 async def delete_software(
     software_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_user),
 ):
@@ -306,6 +308,8 @@ async def delete_software(
     software = result.scalar_one_or_none()
     if software is None:
         raise HTTPException(status_code=404, detail="软件不存在")
+
+    software_name = software.name
 
     # 删除所有版本的文件
     for version in software.versions:
@@ -317,5 +321,10 @@ async def delete_software(
         await delete_file(software.file_path)
 
     await db.delete(software)
+    await log_audit(
+        db=db, user=current_user, action="delete", resource_type="software",
+        resource_id=software_id, detail=f"删除软件：{software_name}",
+        request=request,
+    )
     await db.commit()
     return {"message": "已删除"}

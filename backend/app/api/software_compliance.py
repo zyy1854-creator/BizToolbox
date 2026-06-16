@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Request
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
@@ -10,6 +10,7 @@ from app.schemas.software_compliance import (
     ApplicationCreate, ApplicationOut, ApplicationReview, ImportResult
 )
 from app.utils.dependencies import get_current_user, get_admin_user
+from app.utils.audit import log_audit
 from app.services.storage import save_upload
 from datetime import datetime, timezone
 import os
@@ -81,24 +82,32 @@ async def update_software_compliance(
 @router.delete("/{item_id}")
 async def delete_software_compliance(
     item_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_admin_user),
+    current_user: User = Depends(get_admin_user),
 ):
     """删除软件合规记录（管理员）"""
     result = await db.execute(select(SoftwareCompliance).where(SoftwareCompliance.id == item_id))
     item = result.scalar_one_or_none()
     if item is None:
         raise HTTPException(status_code=404, detail="记录不存在")
+    item_name = item.name
     await db.delete(item)
+    await log_audit(
+        db=db, user=current_user, action="delete", resource_type="compliance",
+        resource_id=item_id, detail=f"删除合规记录：{item_name}",
+        request=request,
+    )
     await db.commit()
     return {"message": "已删除"}
 
 
 @router.post("/import", response_model=ImportResult)
 async def import_software_compliance(
+    request: Request,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_admin_user),
+    current_user: User = Depends(get_admin_user),
 ):
     """批量导入软件合规记录（支持 .xlsx/.xls 文件）"""
     if not file.filename or not file.filename.endswith(('.xlsx', '.xls')):
@@ -197,6 +206,11 @@ async def import_software_compliance(
             await db.execute(stmt)
             success += len(batch_data)
 
+        await log_audit(
+            db=db, user=current_user, action="import", resource_type="compliance",
+            detail=f"批量导入合规数据：成功 {success} 条，失败 {failed} 条",
+            request=request,
+        )
         await db.commit()
 
         return ImportResult(
@@ -267,6 +281,7 @@ async def get_pending_applications(
 async def review_application(
     app_id: int,
     body: ApplicationReview,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_user),
 ):
@@ -301,6 +316,12 @@ async def review_application(
         )
         db.add(compliance_item)
 
+    await log_audit(
+        db=db, user=current_user, action=body.status, resource_type="compliance",
+        resource_id=app_id,
+        detail=f"审核合规申请：{app.software_name}（{'通过' if body.status == 'approved' else '驳回'}）",
+        request=request,
+    )
     await db.commit()
     await db.refresh(app)
     return app

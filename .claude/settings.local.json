@@ -57,7 +57,8 @@
       "Bash(python -c \"from app.config import get_settings; print\\('config OK'\\)\")",
       "Bash(cd *)",
       "Bash(npx vite *)",
-      "Skill(code-review)"
+      "Skill(code-review)",
+      "Bash(python -c ' *)"
     ]
   }
 }

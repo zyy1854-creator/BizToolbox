@@ -1,6 +1,6 @@
 import os
 import shutil
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +11,7 @@ from app.models.shared_tool import SharedTool
 from app.models.download_log import DownloadLog
 from app.schemas.shared_tool import SharedToolOut, SharedToolReject
 from app.utils.dependencies import get_current_user, get_admin_user
+from app.utils.audit import log_audit
 from app.services.storage import save_upload, delete_file
 from app.services.download_service import create_download_token
 from app.config import get_settings
@@ -141,6 +142,7 @@ async def list_pending(
 @router.post("/{tool_id}/approve", response_model=SharedToolOut)
 async def approve_tool(
     tool_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_user),
 ):
@@ -159,6 +161,11 @@ async def approve_tool(
     tool.status = "approved"
     tool.reviewed_by = current_user.id
     tool.reviewed_at = datetime.now(timezone.utc)
+    await log_audit(
+        db=db, user=current_user, action="approve", resource_type="shared_tool",
+        resource_id=tool_id, detail=f"审核通过：{tool.name}",
+        request=request,
+    )
     await db.commit()
     await db.refresh(tool)
     return tool
@@ -168,6 +175,7 @@ async def approve_tool(
 async def reject_tool(
     tool_id: int,
     body: SharedToolReject,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_user),
 ):
@@ -184,6 +192,11 @@ async def reject_tool(
     tool.reviewed_at = datetime.now(timezone.utc)
     if os.path.exists(tool.file_path):
         await delete_file(tool.file_path)
+    await log_audit(
+        db=db, user=current_user, action="reject", resource_type="shared_tool",
+        resource_id=tool_id, detail=f"驳回工具：{tool.name}，原因：{body.reason}",
+        request=request,
+    )
     await db.commit()
     await db.refresh(tool)
     return tool
@@ -192,6 +205,7 @@ async def reject_tool(
 @router.delete("/{tool_id}")
 async def delete_shared_tool(
     tool_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -209,9 +223,17 @@ async def delete_shared_tool(
         if tool.status == "approved":
             raise HTTPException(status_code=400, detail="已审核通过的工具不能删除")
 
+    tool_name = tool.name
     if tool.file_path and os.path.exists(tool.file_path):
         await delete_file(tool.file_path)
 
     await db.delete(tool)
+    # 仅记录管理员删除操作（普通用户删自己的工具是合法行为，不必审计）
+    if current_user.is_admin:
+        await log_audit(
+            db=db, user=current_user, action="delete", resource_type="shared_tool",
+            resource_id=tool_id, detail=f"删除共享工具：{tool_name}",
+            request=request,
+        )
     await db.commit()
     return {"message": "已删除"}

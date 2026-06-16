@@ -1,7 +1,7 @@
 import os
 import math
 import logging
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Response, Request
 from sqlalchemy import select, func, or_, and_, delete, text, literal_column
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
@@ -13,6 +13,7 @@ from app.schemas.bank_code import (
     BankCodeListOut, ImportResult
 )
 from app.utils.dependencies import get_current_user, get_admin_user
+from app.utils.audit import log_audit
 from app.services.storage import save_upload
 
 logger = logging.getLogger(__name__)
@@ -236,6 +237,7 @@ async def update_bank_code(
 
 @router.delete("/clear-all")
 async def clear_all_bank_codes(
+    request: Request,
     confirm: bool = Query(..., description="必须传 true 确认清空"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_user),
@@ -245,6 +247,11 @@ async def clear_all_bank_codes(
         raise HTTPException(status_code=400, detail="需要确认参数")
 
     result = await db.execute(delete(BankCode))
+    await log_audit(
+        db=db, user=current_user, action="clear", resource_type="bank_code",
+        detail=f"清空全部联行号数据（共 {result.rowcount} 条）",
+        request=request,
+    )
     await db.commit()
 
     return {"message": f"已清空 {result.rowcount} 条记录"}
@@ -253,6 +260,7 @@ async def clear_all_bank_codes(
 @router.delete("/{bank_code_id}")
 async def delete_bank_code(
     bank_code_id: int,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_user),
 ):
@@ -263,7 +271,13 @@ async def delete_bank_code(
     if bank_code is None:
         raise HTTPException(status_code=404, detail="记录不存在")
 
+    code_value = bank_code.bank_code
     await db.delete(bank_code)
+    await log_audit(
+        db=db, user=current_user, action="delete", resource_type="bank_code",
+        resource_id=bank_code_id, detail=f"删除联行号：{code_value}",
+        request=request,
+    )
     await db.commit()
     return {"message": "已删除"}
 
@@ -274,6 +288,7 @@ MAX_BATCH_DELETE = 100
 @router.post("/batch-delete")
 async def batch_delete_bank_codes(
     ids: list[int],
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_user),
 ):
@@ -285,6 +300,11 @@ async def batch_delete_bank_codes(
 
     stmt = delete(BankCode).where(BankCode.id.in_(ids))
     result = await db.execute(stmt)
+    await log_audit(
+        db=db, user=current_user, action="delete", resource_type="bank_code",
+        detail=f"批量删除联行号 {result.rowcount} 条",
+        request=request,
+    )
     await db.commit()
 
     return {"message": f"已删除 {result.rowcount} 条记录"}
@@ -292,6 +312,7 @@ async def batch_delete_bank_codes(
 
 @router.post("/import", response_model=ImportResult)
 async def import_bank_codes(
+    request: Request,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_user),
@@ -383,6 +404,11 @@ async def import_bank_codes(
             await db.execute(stmt)
             success += len(batch_data)
 
+        await log_audit(
+            db=db, user=current_user, action="import", resource_type="bank_code",
+            detail=f"批量导入联行号：成功 {success} 条，失败 {failed} 条",
+            request=request,
+        )
         await db.commit()
 
         return ImportResult(

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
@@ -6,6 +6,7 @@ from app.models.user import User
 from app.schemas.user import UserOut, UserAdminUpdate, UserCreate, UserActiveUpdate, UserListOut
 from app.utils.dependencies import get_admin_user
 from app.utils.security import hash_password
+from app.utils.audit import log_audit
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
@@ -64,6 +65,7 @@ async def create_user(
 async def toggle_admin(
     user_id: int,
     body: UserAdminUpdate,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_user),
 ):
@@ -80,6 +82,12 @@ async def toggle_admin(
         if admin_count <= 1:
             raise HTTPException(status_code=400, detail="至少需要保留一位管理员")
     user.is_admin = body.is_admin
+    await log_audit(
+        db=db, user=current_user, action="update", resource_type="user",
+        resource_id=user_id,
+        detail=f"{'设置' if body.is_admin else '取消'}用户 {user.username} 管理员权限",
+        request=request,
+    )
     await db.commit()
     await db.refresh(user)
     return user
@@ -89,6 +97,7 @@ async def toggle_admin(
 async def toggle_active(
     user_id: int,
     body: UserActiveUpdate,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_admin_user),
 ):
@@ -103,6 +112,12 @@ async def toggle_active(
         raise HTTPException(status_code=400, detail="不能停用管理员账号")
 
     user.is_active = body.is_active
+    await log_audit(
+        db=db, user=current_user, action="update", resource_type="user",
+        resource_id=user_id,
+        detail=f"{'激活' if body.is_active else '停用'}用户 {user.username}",
+        request=request,
+    )
     await db.commit()
     await db.refresh(user)
     return user

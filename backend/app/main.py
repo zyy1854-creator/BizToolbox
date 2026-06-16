@@ -51,8 +51,9 @@ async def periodic_cleanup():
             from app.services.download_service import cleanup_expired_tokens
             from app.services.task_manager import task_manager
             from app.models.user import User
+            from app.models.audit_log import AuditLog
             from datetime import datetime, timezone, timedelta
-            from sqlalchemy import update, or_
+            from sqlalchemy import update, or_, delete
 
             now = datetime.now(timezone.utc)
 
@@ -103,7 +104,16 @@ async def periodic_cleanup():
                     await session.commit()
                     logger.info(f"已自动停用 {len(user_ids)} 个长期未登录用户")
 
-            logger.info("已完成定时清理：过期 token、旧任务和停用长期未登录用户")
+                # 清理 90 天前的审计日志
+                audit_cutoff = now - timedelta(days=90)
+                audit_result = await session.execute(
+                    delete(AuditLog).where(AuditLog.created_at < audit_cutoff)
+                )
+                if audit_result.rowcount > 0:
+                    await session.commit()
+                    logger.info(f"已清理 {audit_result.rowcount} 条过期审计日志（>90天）")
+
+            logger.info("已完成定时清理：过期 token、旧任务、停用长期未登录用户和过期审计日志")
         except Exception as e:
             logger.error(f"清理任务失败: {e}")
 
