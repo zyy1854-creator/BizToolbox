@@ -5,8 +5,8 @@ import json
 import time
 import asyncio
 import logging
-from datetime import datetime, timezone
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, File, Form
+from datetime import datetime, timezone, timedelta
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, File, Form, Query
 from fastapi.responses import FileResponse, StreamingResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.database import async_session, get_db
 from app.models.user import User
 from app.models.ocr_usage import OCRUsage
+from app.models.download_log import DownloadLog
 from app.utils.dependencies import get_current_user
 from app.utils.security import sanitize_filename
 from app.processors.pdf_to_word import PdfToWordProcessor
@@ -216,6 +217,20 @@ async def _run_conversion(task_id: str, processor_name: str, input_path: str, ou
                 logger.warning(f"Failed to cleanup output file: {cleanup_err}")
     finally:
         task_manager.release_slot()
+
+
+async def _record_tool_usage(user_id: int, tool_type: str):
+    """异步记录工具使用日志（fire-and-forget）"""
+    try:
+        async with async_session() as session:
+            session.add(DownloadLog(
+                user_id=user_id,
+                resource_type=f"tool_conversion:{tool_type}",
+                resource_id=0,
+            ))
+            await session.commit()
+    except Exception as e:
+        logger.warning(f"记录工具使用日志失败: {e}")
 
 
 @router.post("/convert")
@@ -553,6 +568,9 @@ async def create_conversion_task(
     _background_tasks.add(bg_task)
     bg_task.add_done_callback(_background_tasks.discard)
 
+    # 记录工具使用日志（fire-and-forget，不影响主流程）
+    asyncio.create_task(_record_tool_usage(current_user.id, type))
+
     return {
         "task_id": task.id,
         "sse_token": sse_token,
@@ -791,4 +809,38 @@ async def list_tools(response: Response):
         {"id": "pdf-to-word", "name": "PDF转Word", "category": "文件转换", "type": "backend", "icon": "Document"},
         {"id": "word-to-pdf", "name": "Word转PDF", "category": "文件转换", "type": "backend", "icon": "Document"},
         {"id": "image-to-pdf", "name": "图片转PDF", "category": "文件转换", "type": "backend", "icon": "Picture"},
+        {"id": "excel-merge", "name": "Excel合并", "category": "文件转换", "type": "backend", "icon": "Document"},
+        {"id": "excel-split", "name": "Excel拆分", "category": "文件转换", "type": "backend", "icon": "Document"},
+        {"id": "excel-convert", "name": "Excel格式转换", "category": "文件转换", "type": "backend", "icon": "Document"},
+        {"id": "pdf-split", "name": "PDF拆分", "category": "文件转换", "type": "backend", "icon": "Document"},
+        {"id": "pdf-merge", "name": "PDF合并", "category": "文件转换", "type": "backend", "icon": "Document"},
+        {"id": "pdf-compress", "name": "PDF压缩", "category": "文件转换", "type": "backend", "icon": "Document"},
     ]
+
+
+@router.post("/usage")
+async def report_tool_usage(
+    tool_id: str = Query(..., description="工具标识，如 password-generator"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """记录前端工具使用（5分钟防抖：同一用户同一工具5分钟内不重复计数）"""
+    # 检查 5 分钟内是否已记录
+    five_min_ago = datetime.now(timezone.utc) - timedelta(minutes=5)
+    result = await db.execute(
+        select(DownloadLog).where(
+            DownloadLog.user_id == current_user.id,
+            DownloadLog.resource_type == f"tool_frontend:{tool_id}",
+            DownloadLog.downloaded_at > five_min_ago,
+        )
+    )
+    if result.scalar_one_or_none():
+        return {"recorded": False, "message": "已记录过"}
+
+    db.add(DownloadLog(
+        user_id=current_user.id,
+        resource_type=f"tool_frontend:{tool_id}",
+        resource_id=0,
+    ))
+    await db.commit()
+    return {"recorded": True}

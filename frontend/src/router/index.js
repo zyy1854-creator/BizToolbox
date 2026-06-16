@@ -42,6 +42,11 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/admin/stats',
+    component: () => import('../views/admin/StatsDashboard.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true },
+  },
+  {
     path: '/admin/software',
     component: () => import('../views/admin/SoftwareManage.vue'),
     meta: { requiresAuth: true, requiresAdmin: true },

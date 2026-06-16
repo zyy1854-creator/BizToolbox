@@ -13,6 +13,7 @@
 <script setup>
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { reportToolUsage } from '../../utils/usageReport'
 
 const mode = ref('encode')
 const input = ref('')
@@ -21,6 +22,7 @@ const output = ref('')
 function convert() {
   try {
     output.value = mode.value === 'encode' ? encodeURIComponent(input.value) : decodeURIComponent(input.value)
+    reportToolUsage('url-codec')
   } catch { ElMessage.error('编码/解码失败，请检查输入内容') }
 }
 </script>

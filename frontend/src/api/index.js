@@ -128,6 +128,11 @@ export const bankCodesAPI = {
   import: (formData) => api.post('/bank-codes/import', formData, { timeout: 600000 }), // 10分钟超时
 }
 
+export const statsAPI = {
+  getOverview: (params) => fastApi.get('/stats/overview', { params }),
+  // params: { start_date?: 'YYYY-MM-DD', end_date?: 'YYYY-MM-DD' }
+}
+
 // SSE 连接 URL（使用专用 SSE token）
 export function getSSEUrl(path, sseToken) {
   return `/api${path}?token=${sseToken}`

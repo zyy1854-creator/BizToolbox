@@ -22,6 +22,7 @@ import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import VueJsonPretty from 'vue-json-pretty'
 import 'vue-json-pretty/lib/styles.css'
+import { reportToolUsage } from '../../utils/usageReport'
 
 const input = ref('')
 const output = ref(null)
@@ -40,6 +41,7 @@ function format() {
     output.value = JSON.stringify(JSON.parse(input.value), null, 2)
     showTree.value = true
     collapseDeep.value = 3
+    reportToolUsage('json-formatter')
   } catch { ElMessage.error('JSON格式无效') }
 }
 

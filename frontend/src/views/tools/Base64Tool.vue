@@ -13,6 +13,7 @@
 <script setup>
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { reportToolUsage } from '../../utils/usageReport'
 
 const mode = ref('encode')
 const input = ref('')
@@ -27,6 +28,7 @@ function convert() {
       const bytes = Uint8Array.from(atob(input.value), c => c.charCodeAt(0))
       output.value = new TextDecoder().decode(bytes)
     }
+    reportToolUsage('base64')
   } catch { ElMessage.error('输入内容无效') }
 }
 </script>

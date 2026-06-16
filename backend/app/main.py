@@ -20,7 +20,7 @@ from app.database import init_db, async_session
 from app.services.storage import ensure_upload_dirs
 from app.services.cloud_ocr import close_http_client as close_ocr_client
 from app.services.dingtalk import close_http_client as close_dingtalk_client
-from app.api import auth, tools, software, shared_tools, categories, users, software_compliance, bank_codes
+from app.api import auth, tools, software, shared_tools, categories, users, software_compliance, bank_codes, stats
 from app.models.user import User
 from app.utils.security import hash_password
 
@@ -197,6 +197,7 @@ app.include_router(categories.router)
 app.include_router(users.router)
 app.include_router(software_compliance.router)
 app.include_router(bank_codes.router)
+app.include_router(stats.router)
 
 
 async def create_admin_user():

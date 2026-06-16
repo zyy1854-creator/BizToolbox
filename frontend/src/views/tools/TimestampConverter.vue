@@ -19,6 +19,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { reportToolUsage } from '../../utils/usageReport'
 
 const mode = ref('to-date')
 const tsInput = ref('')
@@ -30,10 +31,12 @@ function tsToDate() {
   if (isNaN(ts)) return
   const ms = ts > 9999999999 ? ts : ts * 1000
   result.value = new Date(ms).toLocaleString('zh-CN')
+  reportToolUsage('timestamp')
 }
 function dateToTs() {
   if (!dateInput.value) return
   const d = new Date(dateInput.value)
   result.value = `${Math.floor(d.getTime() / 1000)} (秒)`
+  reportToolUsage('timestamp')
 }
 </script>

@@ -51,6 +51,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
+import { reportToolUsage } from '../../utils/usageReport'
 
 const presets = [
   { label: '纯数字', value: '/^\\d+$/' },
@@ -98,6 +99,7 @@ function test() {
     }
     if (found) results.value = match[2]?.includes('g') ? [...found] : [found[0]]
     if (text.value.length > MAX_TEXT_LENGTH) error.value = `测试文本已截断至 ${MAX_TEXT_LENGTH} 字符`
+    reportToolUsage('regex')
   } catch (e) { error.value = '正则语法错误: ' + e.message }
 }
 

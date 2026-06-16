@@ -37,6 +37,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { reportToolUsage } from '../../utils/usageReport'
 
 const HISTORY_KEY = 'pwd_gen_history'
 const MAX_HISTORY = 5
@@ -123,6 +124,7 @@ function generate() {
 
   password.value = resultChars.join('')
   saveToHistory(password.value)
+  reportToolUsage('password-generator')
 }
 
 async function copy() { await navigator.clipboard.writeText(password.value); ElMessage.success('已复制') }

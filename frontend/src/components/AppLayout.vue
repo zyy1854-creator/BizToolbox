@@ -16,6 +16,7 @@
           <el-menu-item index="/software-compliance">软件合规</el-menu-item>
           <el-sub-menu v-if="auth.isAdmin" index="admin">
             <template #title>后台管理</template>
+            <el-menu-item index="/admin/stats">数据统计</el-menu-item>
             <el-menu-item index="/admin/software">软件管理</el-menu-item>
             <el-menu-item index="/admin/software-compliance">合规管理</el-menu-item>
             <el-menu-item index="/admin/bank-codes">联行号管理</el-menu-item>
