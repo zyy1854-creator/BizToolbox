@@ -161,8 +161,8 @@ class BaiduOCRProvider(CloudOCRProvider):
                     return OCRResult("", False, f"OCR 超时: {e}")
 
         except Exception as e:
-            logger.error(f"百度 OCR 调用失败: {e}")
-            return OCRResult("", False, str(e))
+            logger.error(f"百度 OCR 调用失败: {e}", exc_info=True)
+            return OCRResult("", False, "百度 OCR 识别失败")
 
 
 class TencentOCRProvider(CloudOCRProvider):
@@ -277,8 +277,8 @@ class TencentOCRProvider(CloudOCRProvider):
                     return OCRResult("", False, f"OCR 超时: {e}")
 
         except Exception as e:
-            logger.error(f"腾讯云 OCR 调用失败: {e}")
-            return OCRResult("", False, str(e))
+            logger.error(f"腾讯云 OCR 调用失败: {e}", exc_info=True)
+            return OCRResult("", False, "腾讯云 OCR 识别失败")
 
 
 # 全局实例

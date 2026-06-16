@@ -89,8 +89,9 @@ class WordToPdfProcessor(FileProcessor):
                 raise RuntimeError("转换超时，请重试")
             except subprocess.CalledProcessError as e:
                 error_msg = e.stderr.decode() if e.stderr else str(e)
-                report(0, f"转换失败: {error_msg}")
-                raise RuntimeError(f"转换失败: {error_msg}")
+                logger.error(f"LibreOffice 转换失败: {error_msg}", exc_info=True)
+                report(0, "转换失败")
+                raise RuntimeError("Word 转 PDF 转换失败，请检查文件是否损坏")
             except FileNotFoundError:
                 report(0, "LibreOffice 未找到")
                 raise RuntimeError("未安装 LibreOffice，请先安装 LibreOffice")

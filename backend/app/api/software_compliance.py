@@ -13,6 +13,9 @@ from app.utils.dependencies import get_current_user, get_admin_user
 from app.services.storage import save_upload
 from datetime import datetime, timezone
 import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/software-compliance", tags=["software-compliance"])
 
@@ -171,8 +174,9 @@ async def import_software_compliance(
 
             except Exception as e:
                 failed += 1
+                logger.warning(f"合规导入第{row_num}行失败: {str(e)}")
                 if len(errors) < 20:
-                    errors.append(f"第{row_num}行: {str(e)}")
+                    errors.append(f"第{row_num}行数据异常")
 
         if batch_data:
             stmt = insert(SoftwareCompliance.__table__).values(batch_data).on_conflict_do_update(
@@ -204,7 +208,8 @@ async def import_software_compliance(
 
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"导入失败: {str(e)}")
+        logger.error(f"合规数据批量导入失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="合规数据导入失败，请检查文件格式")
     finally:
         workbook.close()
         if os.path.exists(file_path):

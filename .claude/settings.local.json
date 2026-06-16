@@ -53,7 +53,11 @@
       "Bash(gh pr *)",
       "Bash(python -m py_compile app/services/download_service.py app/utils/dependencies.py app/api/tools.py app/api/shared_tools.py app/main.py app/models/user.py)",
       "Bash(python -c \"from app.models.user import User; print\\('Models loaded successfully'\\)\")",
-      "Bash(git diff *)"
+      "Bash(git diff *)",
+      "Bash(python -c \"from app.config import get_settings; print\\('config OK'\\)\")",
+      "Bash(cd *)",
+      "Bash(npx vite *)",
+      "Skill(code-review)"
     ]
   }
 }

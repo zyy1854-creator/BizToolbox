@@ -1,5 +1,6 @@
 import os
 import math
+import logging
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Response
 from sqlalchemy import select, func, or_, and_, delete, text, literal_column
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,8 @@ from app.schemas.bank_code import (
 )
 from app.utils.dependencies import get_current_user, get_admin_user
 from app.services.storage import save_upload
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/bank-codes", tags=["bank-codes"])
 
@@ -358,8 +361,9 @@ async def import_bank_codes(
 
             except Exception as e:
                 failed += 1
+                logger.warning(f"联行号导入第{row_num}行失败: {str(e)}")
                 if len(errors) < 20:
-                    errors.append(f"第{row_num}行: {str(e)}")
+                    errors.append(f"第{row_num}行数据异常")
 
         # 处理剩余数据
         if batch_data:
@@ -390,7 +394,8 @@ async def import_bank_codes(
 
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"导入失败: {str(e)}")
+        logger.error(f"联行号批量导入失败: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="联行号数据导入失败，请检查文件格式")
     finally:
         workbook.close()
         # 清理临时文件

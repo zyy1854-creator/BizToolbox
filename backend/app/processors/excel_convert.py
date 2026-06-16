@@ -125,7 +125,7 @@ class ExcelConvertProcessor(FileProcessor):
 
         except Exception as e:
             logger.error(f"Excel 格式转换失败: {str(e)}", exc_info=True)
-            raise RuntimeError(f"转换失败: {str(e)}")
+            raise RuntimeError("Excel 格式转换失败，请检查文件是否损坏")
 
     def _xls_to_xlsx(self, file_path: str, output_dir: str, output_name: str = None) -> str:
         """将 .xls 文件转换为 .xlsx"""

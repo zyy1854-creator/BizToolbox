@@ -87,7 +87,7 @@ class ExcelMergeProcessor(FileProcessor):
 
         except Exception as e:
             logger.error(f"Excel 合并失败: {str(e)}", exc_info=True)
-            raise RuntimeError(f"合并失败: {str(e)}")
+            raise RuntimeError("Excel 合并失败，请检查文件格式是否一致")
 
     def _merge_multi_sheet(self, input_paths: List[str], output_path: str, report):
         """多文件合并为一个工作簿的多个工作表"""

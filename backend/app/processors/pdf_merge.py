@@ -79,6 +79,6 @@ class PdfMergeProcessor(FileProcessor):
 
         except Exception as e:
             logger.error(f"PDF 合并失败: {str(e)}", exc_info=True)
-            raise RuntimeError(f"合并失败: {str(e)}")
+            raise RuntimeError("PDF 合并失败，请检查文件是否正常")
         finally:
             output_doc.close()

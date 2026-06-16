@@ -93,7 +93,7 @@ class PdfSplitProcessor(FileProcessor):
 
         except Exception as e:
             logger.error(f"PDF 拆分失败: {str(e)}", exc_info=True)
-            raise RuntimeError(f"拆分失败: {str(e)}")
+            raise RuntimeError("PDF 拆分失败，请检查文件和页码范围")
         finally:
             doc.close()
 

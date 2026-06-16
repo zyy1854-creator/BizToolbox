@@ -198,7 +198,7 @@ async def _run_conversion(task_id: str, processor_name: str, input_path: str, ou
 
     except Exception as e:
         logger.error(f"Task {task_id} failed: {str(e)}", exc_info=True)
-        task_manager.complete_task(task_id, False, str(e))
+        task_manager.complete_task(task_id, False, "文件处理失败，请检查文件是否正常")
         # 清理输入文件（用 try/except 保护，避免覆盖原始异常）
         try:
             if os.path.exists(input_path):
@@ -715,7 +715,8 @@ async def get_excel_columns(
         try:
             wb = load_workbook_with_fallback(tmp_path)
         except Exception as e:
-            raise HTTPException(status_code=400, detail=f"无法读取文件: {str(e)}")
+            logger.warning(f"Excel 列读取失败: {str(e)}", exc_info=True)
+            raise HTTPException(status_code=400, detail="无法读取文件，请检查文件格式是否正确")
 
         try:
             ws = wb.active

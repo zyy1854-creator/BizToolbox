@@ -98,7 +98,7 @@ class ExcelSplitProcessor(FileProcessor):
 
         except Exception as e:
             logger.error(f"Excel 拆分失败: {str(e)}", exc_info=True)
-            raise RuntimeError(f"拆分失败: {str(e)}")
+            raise RuntimeError("Excel 拆分失败，请检查文件和数据格式")
 
     def _split_by_sheet(self, input_path: str, temp_dir: str, output_name: str, report) -> list:
         """按工作表拆分"""

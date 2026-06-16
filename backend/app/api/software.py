@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
 from fastapi.responses import FileResponse
 from sqlalchemy import select, update as sql_update, delete as sql_delete
@@ -15,6 +16,7 @@ from app.services.storage import save_upload, delete_file
 from app.services.download_service import create_download_token
 from app.config import get_settings
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
 
 router = APIRouter(prefix="/api/software", tags=["software"])
@@ -127,7 +129,8 @@ async def create_software(
     except json.JSONDecodeError:
         raise HTTPException(status_code=400, detail="platforms 格式错误")
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=f"平台配置无效: {str(e)}")
+        logger.warning(f"创建软件时平台配置无效: {str(e)}")
+        raise HTTPException(status_code=400, detail="平台配置无效，请检查提交的数据")
 
     if not platform_configs:
         raise HTTPException(status_code=400, detail="至少需要添加一个平台版本")
@@ -217,7 +220,8 @@ async def update_software(
         except json.JSONDecodeError:
             raise HTTPException(status_code=400, detail="platforms 格式错误")
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=f"平台配置无效: {str(e)}")
+            logger.warning(f"更新软件时平台配置无效: {str(e)}")
+            raise HTTPException(status_code=400, detail="平台配置无效，请检查提交的数据")
 
         file_index = 0
         existing_versions = {v.id: v for v in software.versions}
