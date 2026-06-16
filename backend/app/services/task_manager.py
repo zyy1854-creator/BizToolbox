@@ -10,10 +10,9 @@ from enum import Enum
 from pathlib import Path
 import logging
 
-logger = logging.getLogger(__name__)
+from app.config import get_settings
 
-# 最大并发转换任务数（适合 2GB 内存）
-MAX_CONCURRENT_TASKS = 2
+logger = logging.getLogger(__name__)
 
 # 任务持久化文件路径
 TASK_STORAGE_FILE = Path("data/tasks.json")
@@ -72,7 +71,9 @@ class ConversionTask:
 
 
 class TaskManager:
-    def __init__(self, max_concurrent: int = MAX_CONCURRENT_TASKS):
+    def __init__(self, max_concurrent: Optional[int] = None):
+        if max_concurrent is None:
+            max_concurrent = get_settings().max_concurrent_tasks
         self._tasks: dict[str, ConversionTask] = {}
         self._progress_callbacks: dict[str, list[Callable]] = {}
         self._semaphore = asyncio.Semaphore(max_concurrent)

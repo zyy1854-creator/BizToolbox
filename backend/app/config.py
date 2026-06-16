@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     user_inactive_days: int = 30          # 超过此天数未登录自动停用
     user_cleanup_batch_size: int = 100    # 每次清理的最大用户数
 
+    # 文件转换配置
+    max_concurrent_tasks: int = 2         # 最大并发转换任务数（2G内存:2, 4G:3-4, 8G:5-8）
+
     # 数据库连接池配置
     # 注意：多 worker 模式下，总连接数 = (pool_size + max_overflow) * workers
     db_pool_size: int = 5                 # 连接池核心连接数
