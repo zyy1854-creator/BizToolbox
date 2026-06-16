@@ -653,6 +653,15 @@ async def get_task_progress_stream(
                 last_heartbeat = time.time()
 
             if task.status in [TaskStatus.COMPLETED, TaskStatus.FAILED]:
+                # 确保终态事件一定发送（避免 progress 未变化时跳过 yield）
+                if task.progress == last_progress:
+                    data = {
+                        "progress": task.progress,
+                        "message": task.message,
+                        "status": task.status.value,
+                        "error": task.error,
+                    }
+                    yield f"data: {json.dumps(data)}\n\n"
                 break
 
             await asyncio.sleep(0.3)

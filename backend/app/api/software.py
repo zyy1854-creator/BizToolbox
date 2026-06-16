@@ -179,9 +179,12 @@ async def create_software(
     try:
         await db.commit()
     except Exception:
-        # commit 失败时清理已上传的文件
+        # commit 失败时清理已上传的文件（保护每次 delete_file 调用，避免循环中断）
         for fp in uploaded_files:
-            await delete_file(fp)
+            try:
+                await delete_file(fp)
+            except Exception:
+                logger.warning(f"清理上传文件失败: {fp}")
         raise
     await db.refresh(software)
 
@@ -234,6 +237,7 @@ async def update_software(
 
         file_index = 0
         uploaded_files = []  # 跟踪新上传的文件，用于 commit 失败时清理
+        old_files_to_delete = []  # 跟踪旧文件，commit 成功后再删除（避免 commit 失败旧文件不可恢复）
         existing_versions = {v.id: v for v in software.versions}
         processed_ids = set()
 
@@ -243,11 +247,11 @@ async def update_software(
             link_type = config.link_type
             should_delete = config.delete
 
-            # 删除现有版本
+            # 删除现有版本（文件延迟到 commit 后删除）
             if version_id and should_delete and version_id in existing_versions:
                 sv = existing_versions[version_id]
                 if sv.file_path:
-                    await delete_file(sv.file_path)
+                    old_files_to_delete.append(sv.file_path)
                 await db.delete(sv)
                 processed_ids.add(version_id)
                 continue
@@ -263,7 +267,7 @@ async def update_software(
                 if link_type == "internal" and config.has_new_file:
                     if file_index < len(files) and files[file_index].filename:
                         if sv.file_path:
-                            await delete_file(sv.file_path)
+                            old_files_to_delete.append(sv.file_path)
                         sv.file_path = await save_upload(files[file_index], f"software/{software_id}", settings.software_max_upload_size_mb)
                         sv.file_size = os.path.getsize(sv.file_path)
                         uploaded_files.append(sv.file_path)
@@ -271,7 +275,7 @@ async def update_software(
                 elif link_type == "external":
                     sv.download_url = config.download_url
                     if sv.file_path:
-                        await delete_file(sv.file_path)
+                        old_files_to_delete.append(sv.file_path)
                         sv.file_path = None
                         sv.file_size = None
 
@@ -300,9 +304,17 @@ async def update_software(
     try:
         await db.commit()
     except Exception:
+        # commit 失败时只清理新上传的文件（旧文件未删除，不需要恢复）
         for fp in uploaded_files:
-            await delete_file(fp)
+            try:
+                await delete_file(fp)
+            except Exception:
+                logger.warning(f"清理上传文件失败: {fp}")
         raise
+    else:
+        # commit 成功后安全删除旧文件
+        for fp in old_files_to_delete:
+            await delete_file(fp)
     await db.refresh(software)
 
     # 重新查询以加载 versions 关联
