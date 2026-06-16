@@ -825,6 +825,14 @@ async def report_tool_usage(
     db: AsyncSession = Depends(get_db),
 ):
     """记录前端工具使用（5分钟防抖：同一用户同一工具5分钟内不重复计数）"""
+    # 校验 tool_id 为已知的前端工具标识，防止注入
+    ALLOWED_TOOL_IDS = {
+        "password-generator", "json-formatter", "base64",
+        "url-codec", "timestamp", "regex",
+    }
+    if tool_id not in ALLOWED_TOOL_IDS:
+        raise HTTPException(status_code=400, detail=f"未知工具标识: {tool_id}")
+
     # 检查 5 分钟内是否已记录
     five_min_ago = datetime.now(timezone.utc) - timedelta(minutes=5)
     result = await db.execute(

@@ -14,10 +14,11 @@ const reported = new Set()
  */
 export async function reportToolUsage(toolId) {
   if (reported.has(toolId)) return
-  reported.add(toolId)
   try {
     await fastApi.post('/tools/usage', null, { params: { tool_id: toolId } })
+    // 仅在上报成功后才标记，失败时下次还能重试
+    reported.add(toolId)
   } catch {
-    // 上报失败静默忽略，不影响用户体验
+    // 上报失败静默忽略，不影响用户体验；下次使用时会重试
   }
 }

@@ -24,13 +24,18 @@ async def get_stats_overview(
     now = datetime.now(timezone.utc)
 
     # 构建 download_logs 的时间筛选条件
+    # 前端发送的日期是用户本地时间（中国 UTC+8），需要转换为 UTC
+    china_tz = timezone(timedelta(hours=8))
     time_filters = []
     if start_date:
-        time_filters.append(DownloadLog.downloaded_at >= datetime.combine(start_date, datetime.min.time(), tzinfo=timezone.utc))
+        # start_date 当天 00:00 中国时间 → 转为 UTC
+        start_dt = datetime.combine(start_date, datetime.min.time(), tzinfo=china_tz).astimezone(timezone.utc)
+        time_filters.append(DownloadLog.downloaded_at >= start_dt)
     if end_date:
-        # end_date 当天也算，所以加一天作为上限
+        # end_date 当天也算，所以加一天作为上限，转为 UTC
         next_day = end_date + timedelta(days=1)
-        time_filters.append(DownloadLog.downloaded_at < datetime.combine(next_day, datetime.min.time(), tzinfo=timezone.utc))
+        end_dt = datetime.combine(next_day, datetime.min.time(), tzinfo=china_tz).astimezone(timezone.utc)
+        time_filters.append(DownloadLog.downloaded_at < end_dt)
 
     # ---- 1. 在线工具使用统计 ----
     # 工具列表（硬编码，与 tools.py /list 一致）
@@ -187,10 +192,14 @@ async def get_stats_overview(
     user_admin = user_admin_result.scalar() or 0
 
     # ---- 5. 近期活跃（始终返回，不受时间范围影响） ----
-    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    week_start = today_start - timedelta(days=today_start.weekday())
-    month_start = today_start.replace(day=1)
-    year_start = today_start.replace(month=1, day=1)
+    # 使用中国时区 (UTC+8) 计算"今日/本周/本月"，与用户感知一致
+    now_china = datetime.now(china_tz)
+    today_start_china = now_china.replace(hour=0, minute=0, second=0, microsecond=0)
+    # 转换为 UTC 用于数据库查询
+    today_start = today_start_china.astimezone(timezone.utc)
+    week_start = (today_start_china - timedelta(days=today_start_china.weekday())).astimezone(timezone.utc)
+    month_start = today_start_china.replace(day=1).astimezone(timezone.utc)
+    year_start = today_start_china.replace(month=1, day=1).astimezone(timezone.utc)
 
     today_count = await db.execute(
         select(func.count(DownloadLog.id)).where(DownloadLog.downloaded_at >= today_start)
