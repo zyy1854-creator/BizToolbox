@@ -74,6 +74,10 @@ class TaskManager:
     def __init__(self, max_concurrent: Optional[int] = None):
         if max_concurrent is None:
             max_concurrent = get_settings().max_concurrent_tasks
+        # 防止配置错误导致死锁（Semaphore(0) 会永久阻塞）
+        if max_concurrent < 1:
+            logger.warning(f"max_concurrent_tasks={max_concurrent} 无效，已重置为 1")
+            max_concurrent = 1
         self._tasks: dict[str, ConversionTask] = {}
         self._progress_callbacks: dict[str, list[Callable]] = {}
         self._semaphore = asyncio.Semaphore(max_concurrent)

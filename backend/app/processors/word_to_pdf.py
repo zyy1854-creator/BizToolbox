@@ -3,8 +3,11 @@ import subprocess
 import os
 import shutil
 import threading
+import logging
 from typing import Callable, Optional
 from app.processors.base import FileProcessor
+
+logger = logging.getLogger(__name__)
 
 # LibreOffice 并发锁（线程安全）
 _libreoffice_lock = threading.Lock()

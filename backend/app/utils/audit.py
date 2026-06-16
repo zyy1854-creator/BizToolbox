@@ -17,11 +17,28 @@ logger = logging.getLogger(__name__)
 def get_client_ip(request: Request) -> str | None:
     """获取客户端真实 IP（支持反向代理）
 
-    注意：需在 Nginx 中配置 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for
+    安全策略：
+    - 优先取 X-Forwarded-For 最右值（最靠近代理，最难伪造）
+    - 回退到 X-Real-IP
+    - 最后使用直连 IP
+
+    注意：需在 Nginx 中配置：
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Real-IP $remote_addr;
     """
-    forwarded = request.headers.get("X-Forwarded-For")
+    # 1. 尝试 X-Forwarded-For（取最右边的非空值）
+    forwarded = request.headers.get("X-Forwarded-For", "")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        ips = [ip.strip() for ip in forwarded.split(",") if ip.strip()]
+        if ips:
+            return ips[-1]  # 最右值是代理追加的，最难伪造
+
+    # 2. 回退到 X-Real-IP
+    real_ip = request.headers.get("X-Real-IP", "")
+    if real_ip.strip():
+        return real_ip.strip()
+
+    # 3. 最后使用直连 IP
     return request.client.host if request.client else None
 
 
