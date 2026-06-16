@@ -625,6 +625,7 @@ async def get_task_progress_stream(
         start_time = time.time()
         max_duration = 3600  # 1小时超时
         last_progress = -1
+        last_heartbeat = time.time()  # 心跳计时器
 
         while True:
             # 超时检查
@@ -645,6 +646,11 @@ async def get_task_progress_stream(
                 }
                 yield f"data: {json.dumps(data)}\n\n"
                 last_progress = task.progress
+                last_heartbeat = time.time()  # 有数据发送时重置心跳计时
+            elif time.time() - last_heartbeat > 15:
+                # SSE 心跳注释，防止 Nginx 等反向代理因空闲超时断开连接
+                yield ": heartbeat\n\n"
+                last_heartbeat = time.time()
 
             if task.status in [TaskStatus.COMPLETED, TaskStatus.FAILED]:
                 break

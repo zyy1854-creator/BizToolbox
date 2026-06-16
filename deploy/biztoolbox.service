@@ -10,9 +10,9 @@ User=YOUR_DEPLOY_USER                                    # 替换为部署用户
 WorkingDirectory=/home/YOUR_DEPLOY_USER/BizToolbox/backend
 EnvironmentFile=/home/YOUR_DEPLOY_USER/BizToolbox/backend/.env
 
-# 多 worker 模式（建议根据 CPU 核心数调整）
+# 单 worker 模式（内存状态管理依赖单进程，300人规模单worker+asyncio完全够用）
 ExecStart=/home/YOUR_DEPLOY_USER/BizToolbox/backend/venv/bin/uvicorn \
-    app.main:app --host 127.0.0.1 --port 8000 --workers 4
+    app.main:app --host 127.0.0.1 --port 8000 --workers 1
 
 # 重启策略
 Restart=always

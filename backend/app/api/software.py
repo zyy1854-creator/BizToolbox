@@ -150,6 +150,7 @@ async def create_software(
 
     # 创建各平台版本
     file_index = 0
+    uploaded_files = []  # 跟踪已上传的文件，用于 commit 失败时清理
     for config in platform_configs:
         platform = config.platform
         link_type = config.link_type
@@ -168,13 +169,20 @@ async def create_software(
                 file_path = await save_upload(files[file_index], f"software/{software.id}", settings.software_max_upload_size_mb)
                 sv.file_path = file_path
                 sv.file_size = os.path.getsize(file_path)
+                uploaded_files.append(file_path)
                 file_index += 1
         elif link_type == "external":
             sv.download_url = config.download_url
 
         db.add(sv)
 
-    await db.commit()
+    try:
+        await db.commit()
+    except Exception:
+        # commit 失败时清理已上传的文件
+        for fp in uploaded_files:
+            await delete_file(fp)
+        raise
     await db.refresh(software)
 
     # 重新查询以加载 versions 关联
@@ -225,6 +233,7 @@ async def update_software(
             raise HTTPException(status_code=400, detail="平台配置无效，请检查提交的数据")
 
         file_index = 0
+        uploaded_files = []  # 跟踪新上传的文件，用于 commit 失败时清理
         existing_versions = {v.id: v for v in software.versions}
         processed_ids = set()
 
@@ -257,6 +266,7 @@ async def update_software(
                             await delete_file(sv.file_path)
                         sv.file_path = await save_upload(files[file_index], f"software/{software_id}", settings.software_max_upload_size_mb)
                         sv.file_size = os.path.getsize(sv.file_path)
+                        uploaded_files.append(sv.file_path)
                         file_index += 1
                 elif link_type == "external":
                     sv.download_url = config.download_url
@@ -280,13 +290,19 @@ async def update_software(
                     if file_index < len(files) and files[file_index].filename:
                         sv.file_path = await save_upload(files[file_index], f"software/{software_id}", settings.software_max_upload_size_mb)
                         sv.file_size = os.path.getsize(sv.file_path)
+                        uploaded_files.append(sv.file_path)
                         file_index += 1
                 elif link_type == "external":
                     sv.download_url = config.download_url
 
                 db.add(sv)
 
-    await db.commit()
+    try:
+        await db.commit()
+    except Exception:
+        for fp in uploaded_files:
+            await delete_file(fp)
+        raise
     await db.refresh(software)
 
     # 重新查询以加载 versions 关联
