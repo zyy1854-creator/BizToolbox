@@ -2,7 +2,7 @@
   <AppLayout>
     <div class="home-page">
       <h2>欢迎使用 {{ appName }}</h2>
-      <p class="desc">公司内部工具平台，提供在线工具、软件下载和工具分享</p>
+      <p class="desc">企业内部工具平台，提供在线工具、软件下载和工具分享</p>
       <el-row :gutter="20" style="margin-top: 30px">
         <el-col :span="8">
           <el-card @click="$router.push('/tools')" class="nav-card">

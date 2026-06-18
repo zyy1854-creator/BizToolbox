@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-BizToolbox 是一个公司内部工具平台，提供在线工具（密码生成器、JSON格式化等）和文件转换服务（PDF转Word、Word转PDF、图片转PDF），支持软件分发和共享工具上传。使用钉钉 OAuth 登录。
+BizToolbox 是一个企业内部工具平台，提供在线工具（密码生成器、JSON格式化等）和文件转换服务（PDF转Word、Word转PDF、图片转PDF），支持软件分发和共享工具上传。使用钉钉 OAuth 登录。
 
 ## Development Workflow
 
@@ -22,7 +22,7 @@ git commit -m "描述性提交信息"
 git push origin main
 
 # 在服务器上更新（SSH 登录后执行）
-cd /home/YOUR_USER/BizToolbox
+cd /path/to/BizToolbox
 bash deploy/update.sh
 ```
 
@@ -37,7 +37,7 @@ bash deploy/update.sh
 
 ```bash
 # 在服务器上执行
-cd /home/YOUR_USER/BizToolbox/backend
+cd /path/to/BizToolbox/backend
 source venv/bin/activate
 alembic revision --autogenerate -m "描述迁移内容"
 alembic upgrade head
@@ -201,7 +201,7 @@ TENCENT_OCR_SECRET_KEY=xxx
 
 ## Server Deployment
 
-服务器部署路径：`/home/YOUR_USER/BizToolbox`
+服务器部署路径：`/path/to/BizToolbox`
 
 完整部署流程见 `docs/deployment-guide.md`，要点：
 - 后端使用 systemd 托管，多 worker 运行

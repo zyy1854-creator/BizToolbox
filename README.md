@@ -1,12 +1,12 @@
 # BizToolbox
 
-此项目请始终使用中文进行思考和回答，包括内部推理过程（Chain-of-Thought）也必须用中文
+企业内部工具平台，集成在线工具、文件转换服务、软件分发和共享工具上传功能。
 
-公司内部工具平台，集成在线工具、文件转换服务、软件分发和共享工具上传功能。
+> **注意：** 本项目使用钉钉 OAuth 登录，需在钉钉开放平台创建应用并配置相关信息。
 
-## 功能特性
+## ✨ 功能特性
 
-### 在线工具
+### 📱 在线工具
 - **密码生成器** - 自定义长度和字符类型
 - **JSON 格式化** - JSON 美化、压缩、校验
 - **Base64 编解码** - 文本与 Base64 互转
@@ -14,24 +14,24 @@
 - **时间戳转换** - 时间戳与日期时间互转
 - **正则测试** - 正则表达式在线测试
 
-### 文件转换
+### 📄 文件转换
 - **PDF 转 Word** - 支持扫描件 OCR 识别
 - **Word 转 PDF** - 保持格式一致性
 - **图片转 PDF** - 多图合并为一个 PDF
 - **PDF 拆分/合并/压缩** - PDF 文件处理
-- **Excel 合并** - 多个 Excel 文件合并
+- **Excel 合并/拆分/转换** - Excel 文件处理
 
-### 软件分发
-- 公司授权软件下载
+### 💾 软件分发
+- 企业授权软件下载
 - 专业软件官网链接
 - 开源软件资源
 
-### 工具分享
+### 🛠️ 工具分享
 - 员工上传自制工具
 - 管理员审核机制
 - 工具分类管理
 
-## 技术栈
+## 🛠️ 技术栈
 
 | 层面 | 技术 |
 |------|------|
@@ -41,7 +41,7 @@
 | 认证 | 钉钉 OAuth 2.0 |
 | 部署 | Nginx + Uvicorn + systemd |
 
-## 项目结构
+## 📁 项目结构
 
 ```
 BizToolbox/
@@ -67,7 +67,7 @@ BizToolbox/
 └── docs/                 # 文档
 ```
 
-## 快速开始
+## 🚀 快速开始
 
 ### 环境要求
 
@@ -121,21 +121,22 @@ npm run build
 # 数据库
 DATABASE_URL=postgresql+asyncpg://user:password@localhost/biztoolbox
 
-# 钉钉 OAuth
+# 钉钉 OAuth（需在钉钉开放平台创建应用）
 DINGTALK_APP_KEY=your_app_key
 DINGTALK_APP_SECRET=your_app_secret
+DINGTALK_REDIRECT_URI=http://localhost:5173/api/auth/callback
 
-# JWT
-JWT_SECRET_KEY=your_secret_key
+# JWT 密钥（建议使用 32 位以上随机字符串）
+SECRET_KEY=your_secret_key
 
 # 文件存储
-UPLOAD_DIR=/path/to/uploads
+UPLOAD_DIR=./uploads
 
 # 初始管理员（钉钉用户 ID）
 INITIAL_ADMIN_DINGTALK_ID=xxx
 ```
 
-## 开发指南
+## 📖 开发指南
 
 ### 添加在线工具
 
@@ -163,16 +164,25 @@ alembic upgrade head
 - Swagger UI: `http://localhost:8000/docs`
 - ReDoc: `http://localhost:8000/redoc`
 
-## 部署说明
+## 📦 部署说明
 
 详细部署流程见 [docs/deployment-guide.md](docs/deployment-guide.md)
 
-### 一键更新
-
-服务器上执行：
+### Docker 部署（推荐）
 
 ```bash
-cd /home/YOUR_USER/BizToolbox
+# 构建镜像
+docker-compose build
+
+# 启动服务
+docker-compose up -d
+```
+
+### 手动部署
+
+```bash
+# 服务器上执行
+cd /path/to/BizToolbox
 bash deploy/update.sh
 ```
 
@@ -189,6 +199,23 @@ sudo systemctl restart biztoolbox
 sudo systemctl reload nginx
 ```
 
-## 许可证
+## 🤝 贡献指南
 
-内部项目，仅供公司内部使用。
+欢迎提交 Issue 和 Pull Request！
+
+1. Fork 本仓库
+2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
+3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
+4. 推送到分支 (`git push origin feature/AmazingFeature`)
+5. 创建 Pull Request
+
+## 📄 许可证
+
+本项目基于 [MIT License](LICENSE) 开源。
+
+## 🙏 致谢
+
+- [FastAPI](https://fastapi.tiangolo.com/) - 现代高性能 Python Web 框架
+- [Vue.js](https://vuejs.org/) - 渐进式 JavaScript 框架
+- [Element Plus](https://element-plus.org/) - Vue 3 UI 组件库
+- [pdf2docx](https://github.com/dothinking/pdf2docx) - PDF 转 Word 库

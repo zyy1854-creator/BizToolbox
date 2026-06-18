@@ -9,7 +9,7 @@ set -e
 # 配置变量（根据实际情况修改）
 DEPLOY_USER="YOUR_DEPLOY_USER"                      # 部署用户
 PROJECT_DIR="/home/YOUR_DEPLOY_USER/BizToolbox"     # 项目路径
-SERVER_IP="YOUR_SERVER_IP"                          # 服务器IP或域名
+SERVER_IP="your-server-ip"                          # 服务器IP或域名
 
 echo "==========================================="
 echo "BizToolbox 应用部署"
@@ -53,7 +53,7 @@ sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
     -subj "/CN=$SERVER_IP" 2>/dev/null || true
 
 # 替换配置中的占位符
-sed -i "s|YOUR_SERVER_IP_OR_DOMAIN|$SERVER_IP|g" $PROJECT_DIR/deploy/nginx.conf
+sed -i "s|your-server-ip_OR_DOMAIN|$SERVER_IP|g" $PROJECT_DIR/deploy/nginx.conf
 sed -i "s|/home/YOUR_DEPLOY_USER/BizToolbox|$PROJECT_DIR|g" $PROJECT_DIR/deploy/nginx.conf
 
 sudo cp $PROJECT_DIR/deploy/nginx.conf /etc/nginx/sites-available/biztoolbox

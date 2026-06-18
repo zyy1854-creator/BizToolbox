@@ -8,8 +8,8 @@
 set -e
 
 # 配置变量
-PROJECT_DIR="${PROJECT_DIR:-/home/YOUR_USER/BizToolbox}"
-BACKUP_DIR="${BACKUP_DIR:-/home/YOUR_USER/backups}"
+PROJECT_DIR="${PROJECT_DIR:-/path/to/BizToolbox}"
+BACKUP_DIR="${BACKUP_DIR:-/path/to/backups}"
 
 # 检查参数
 if [ -z "$1" ]; then

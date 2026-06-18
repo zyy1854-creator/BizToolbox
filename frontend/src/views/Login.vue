@@ -2,7 +2,7 @@
   <div class="login-page">
     <div class="login-card">
       <h1>{{ appName }}</h1>
-      <p class="subtitle">淘云软件/工具中心</p>
+      <p class="subtitle">企业内部工具平台</p>
 
       <el-form :model="form" @submit.prevent="handleLogin" label-position="top">
         <el-form-item label="用户名">

@@ -64,7 +64,7 @@ set -e
 # 配置变量（根据实际情况修改）
 DEPLOY_USER="YOUR_DEPLOY_USER"   # 部署用户
 PROJECT_DIR="/home/YOUR_DEPLOY_USER/BizToolbox"  # 项目路径
-SERVER_IP="YOUR_SERVER_IP"       # 服务器IP或域名
+SERVER_IP="your-server-ip"       # 服务器IP或域名
 DB_PASSWORD="YOUR_DB_PASSWORD"    # 数据库密码（请设置强密码）
 
 echo "==========================================="
@@ -119,7 +119,7 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 
 # 更新 Nginx 配置中的路径
 sed -i "s|/home/YOUR_DEPLOY_USER/BizToolbox|$PROJECT_DIR|g" $PROJECT_DIR/deploy/nginx.conf
-sed -i "s|YOUR_SERVER_IP|$SERVER_IP|g" $PROJECT_DIR/deploy/nginx.conf
+sed -i "s|your-server-ip|$SERVER_IP|g" $PROJECT_DIR/deploy/nginx.conf
 
 cp $PROJECT_DIR/deploy/nginx.conf /etc/nginx/sites-available/biztoolbox
 ln -sf /etc/nginx/sites-available/biztoolbox /etc/nginx/sites-enabled/
@@ -176,7 +176,7 @@ nano .env
 
 ```env
 # 前端地址
-FRONTEND_URL=https://YOUR_SERVER_IP
+FRONTEND_URL=https://your-server-ip
 
 # 数据库连接
 DATABASE_URL=postgresql+asyncpg://biztoolbox:YOUR_DB_PASSWORD@localhost:5432/biztoolbox
@@ -187,7 +187,7 @@ SECRET_KEY=使用下面的命令生成
 # 钉钉配置
 DINGTALK_APP_KEY=向项目负责人获取
 DINGTALK_APP_SECRET=向项目负责人获取
-DINGTALK_REDIRECT_URI=https://YOUR_SERVER_IP/api/auth/callback
+DINGTALK_REDIRECT_URI=https://your-server-ip/api/auth/callback
 
 # 文件存储
 UPLOAD_DIR=./uploads
@@ -222,8 +222,8 @@ sudo systemctl restart biztoolbox
 
 1. 登录 [钉钉开放平台](https://open-dev.dingtalk.com/)
 2. 进入应用 → 登录与分享
-3. 添加回调域名：`YOUR_SERVER_IP` 或域名
-4. 回调URL：`https://YOUR_SERVER_IP/api/auth/callback`
+3. 添加回调域名：`your-server-ip` 或域名
+4. 回调URL：`https://your-server-ip/api/auth/callback`
 
 ---
 
@@ -247,7 +247,7 @@ curl http://localhost:8000/api/health
 
 ### 6.2 浏览器访问
 
-访问 `https://YOUR_SERVER_IP`，应看到登录页面。
+访问 `https://your-server-ip`，应看到登录页面。
 
 首次登录使用钉钉扫码，账号将自动设为管理员。
 

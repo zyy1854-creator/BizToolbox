@@ -327,11 +327,11 @@ sudo certbot renew --dry-run
 sudo mkdir -p /etc/nginx/ssl
 
 # 生成私钥和证书（有效期 365 天）
-# 将 YOUR_SERVER_IP 替换为你的服务器公网 IP
+# 将 your-server-ip 替换为你的服务器公网 IP
 sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
   -keyout /etc/nginx/ssl/server.key \
   -out /etc/nginx/ssl/server.crt \
-  -subj "/CN=YOUR_SERVER_IP"
+  -subj "/CN=your-server-ip"
 ```
 
 **2. 更新 Nginx 配置**
@@ -342,14 +342,14 @@ sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 # HTTP 重定向到 HTTPS
 server {
     listen 80;
-    server_name YOUR_SERVER_IP;
+    server_name your-server-ip;
     return 301 https://$host$request_uri;
 }
 
 # HTTPS 主配置
 server {
     listen 443 ssl;
-    server_name YOUR_SERVER_IP;
+    server_name your-server-ip;
 
     # 自签名证书
     ssl_certificate /etc/nginx/ssl/server.crt;
@@ -392,8 +392,8 @@ sudo firewall-cmd --reload
 修改 `backend/.env`：
 
 ```env
-FRONTEND_URL=https://YOUR_SERVER_IP
-DINGTALK_REDIRECT_URI=https://YOUR_SERVER_IP/api/auth/callback
+FRONTEND_URL=https://your-server-ip
+DINGTALK_REDIRECT_URI=https://your-server-ip/api/auth/callback
 ```
 
 重启后端：
@@ -405,12 +405,12 @@ sudo systemctl restart biztoolbox
 
 在 [钉钉开放平台](https://open-dev.dingtalk.com/) 修改应用的回调地址为：
 ```
-https://YOUR_SERVER_IP/api/auth/callback
+https://your-server-ip/api/auth/callback
 ```
 
 **7. 浏览器访问**
 
-访问 `https://YOUR_SERVER_IP`，浏览器会显示证书警告：
+访问 `https://your-server-ip`，浏览器会显示证书警告：
 
 | 浏览器 | 操作步骤 |
 |-------|---------|
@@ -516,23 +516,23 @@ crontab -e
 
 ```cron
 # 每天凌晨 2 点自动备份
-0 2 * * * /home/YOUR_USER/BizToolbox/scripts/backup.sh >> /home/YOUR_USER/logs/backup.log 2>&1
+0 2 * * * /path/to/BizToolbox/scripts/backup.sh >> /path/to/logs/backup.log 2>&1
 # 每小时清理临时文件
-0 * * * * find /home/YOUR_USER/BizToolbox/backend/uploads/temp -type f -mmin +60 -delete 2>/dev/null
+0 * * * * find /path/to/BizToolbox/backend/uploads/temp -type f -mmin +60 -delete 2>/dev/null
 ```
 
-> **注意：** 将 `YOUR_USER` 替换为实际用户名。
+> **注意：** 将 `your-user` 替换为实际用户名。
 
 ### 10.2 给脚本添加执行权限
 
 ```bash
-chmod +x /home/YOUR_USER/BizToolbox/scripts/backup.sh
+chmod +x /path/to/BizToolbox/scripts/backup.sh
 ```
 
 ### 10.3 手动执行验证
 
 ```bash
-/home/YOUR_USER/BizToolbox/scripts/backup.sh
+/path/to/BizToolbox/scripts/backup.sh
 ```
 
 成功后会显示备份文件列表和总大小。
@@ -549,15 +549,15 @@ chmod +x /home/YOUR_USER/BizToolbox/scripts/backup.sh
 
 ```bash
 # 查看备份内容（不恢复）
-pg_restore -l /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
+pg_restore -l /path/to/backups/db_XXXXXXXX_XXXXXX.dump
 
 # 完整恢复（先创建空数据库）
 sudo -u postgres psql -c "DROP DATABASE biztoolbox;"
 sudo -u postgres psql -c "CREATE DATABASE biztoolbox OWNER biztoolbox;"
-PGPASSWORD='你的数据库密码' pg_restore -h localhost -U biztoolbox -d biztoolbox /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
+PGPASSWORD='你的数据库密码' pg_restore -h localhost -U biztoolbox -d biztoolbox /path/to/backups/db_XXXXXXXX_XXXXXX.dump
 
 # 选择性恢复（只恢复特定表）
-PGPASSWORD='你的数据库密码' pg_restore -h localhost -U biztoolbox -d biztoolbox -t users /home/YOUR_USER/backups/db_XXXXXXXX_XXXXXX.dump
+PGPASSWORD='你的数据库密码' pg_restore -h localhost -U biztoolbox -d biztoolbox -t users /path/to/backups/db_XXXXXXXX_XXXXXX.dump
 ```
 
 > **注意：** PostgreSQL 默认 local 连接使用 peer 认证，非 postgres 用户需加 `-h localhost` 走 TCP 密码认证。备份脚本会自动从 `.env` 读取密码，无需手动配置。
@@ -565,7 +565,7 @@ PGPASSWORD='你的数据库密码' pg_restore -h localhost -U biztoolbox -d bizt
 ### 10.6 恢复上传文件
 
 ```bash
-tar -xzf /home/YOUR_USER/backups/uploads_XXXXXXXX_XXXXXX.tar.gz -C /home/YOUR_USER/BizToolbox/backend/
+tar -xzf /path/to/backups/uploads_XXXXXXXX_XXXXXX.tar.gz -C /path/to/BizToolbox/backend/
 ```
 
 ---

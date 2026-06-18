@@ -198,7 +198,7 @@ class DownloadLog(Base):
 #### Step 2：在服务器上执行 Alembic 迁移
 
 ```bash
-cd /home/YOUR_USER/BizToolbox/backend
+cd /path/to/BizToolbox/backend
 source venv/bin/activate
 alembic revision --autogenerate -m "add download_logs indexes"
 # 检查生成的迁移文件是否正确（应包含3个 CREATE INDEX）
